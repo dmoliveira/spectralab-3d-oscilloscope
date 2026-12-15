@@ -102,7 +102,7 @@ function Bar() {
               }}
             >
               <Box />
-              <span>{m.camera}</span>
+              <span>{m.customCamera ? 'Custom' : m.camera}</span>
               <ChevronDown size={14} />
             </button>
             {m.cameraMenu && (

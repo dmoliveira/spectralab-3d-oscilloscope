@@ -275,7 +275,9 @@ export function buttonFace(c: C, id: string, v: View) {
   const col = source
     ? colours[id]
     : id === 'power'
-      ? '#e55524'
+      ? active
+        ? '#e55524'
+        : '#87371d'
       : id === 'mute' && v.muted
         ? '#9b4329'
         : '#3b4141'

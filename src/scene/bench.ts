@@ -12,6 +12,7 @@ export type Actions = {
   hover: (key: Key | undefined, x: number, y: number) => void
   focus: (key: Key) => void
   camera: (camera: Camera) => void
+  manual: () => void
   mark: (screen: string, x: number) => void
 }
 const front = 180
@@ -220,7 +221,7 @@ export class Bench {
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(12.6, 1, 10, 9000)
   dials: ReturnType<typeof knob>[] = []
-  faces: { id: string; c: CanvasRenderingContext2D; map: T.Texture }[] = []
+  faces: { id: string; c: CanvasRenderingContext2D; face: ReturnType<typeof decal>; obj: T.Mesh }[] = []
   maps: T.Texture[] = []
   read = surface(580, 300, 3)
   readMap: T.Texture
@@ -306,7 +307,7 @@ export class Bench {
       const obj = box(scene, b.x - 290, 150 - b.y, 3, b.w + 0.7, b.h + 0.7, 6.2, 1.6, black)
       const c = surface(b.w, b.h, 6)
       const face = decal(scene, b.x, b.y, 6.2, b.w, b.h, c.canvas)
-      this.faces.push({ id: b.id, c, map: face.material.map as T.Texture })
+      this.faces.push({ id: b.id, c, face, obj })
       face.name = obj.name = b.id
       this.parts.push(face, obj)
     }
@@ -354,7 +355,12 @@ export class Bench {
       this.led.color.set(!v.power ? '#394038' : v.run ? '#57ff83' : '#ffac50')
       for (const f of this.faces) {
         buttonFace(f.c, f.id, v)
-        f.map.needsUpdate = true
+        if (f.face.material.map) f.face.material.map.needsUpdate = true
+        if (f.id === 'power') {
+          const tilt = v.power ? 0.19 : -0.19
+          f.face.rotation.x = f.obj.rotation.x = tilt
+          f.face.position.y = f.obj.position.y - 3.2 * Math.sin(tilt)
+        }
       }
     }
     for (const m of this.maps) m.needsUpdate = true
@@ -413,6 +419,21 @@ export class Bench {
   magnify(factor: number) {
     ++this.motion
     this.zoom = clamp(this.zoom * factor, 0.65, 3.6)
+    this.actions.manual()
+    this.render()
+  }
+  orbit(yaw: number, pitch: number) {
+    ++this.motion
+    this.yaw += yaw
+    this.pitch = clamp(this.pitch + pitch, -0.04, 1.15)
+    this.actions.manual()
+    this.render()
+  }
+  press(id: string, down: boolean) {
+    const button = this.faces.find((f) => f.id === id)
+    if (!button) return
+    button.obj.position.z = down ? 1.2 : 3
+    button.face.position.z = down ? 4.4 : 6.2
     this.render()
   }
   quality(dragging: boolean) {
@@ -491,6 +512,7 @@ export class Bench {
         orig,
       }
       canvas.setPointerCapture(e.pointerId)
+      this.press(id, true)
       if (key) actions.dial(key, orig, 'start')
     }
     canvas.onpointermove = (e) => {
@@ -517,9 +539,7 @@ export class Bench {
         actions.hover(d.key, e.clientX, e.clientY)
       } else {
         this.quality(true)
-        this.yaw -= dx * 0.007
-        this.pitch = clamp(this.pitch + dy * 0.006, -0.04, 1.15)
-        this.render()
+        this.orbit(-dx * 0.007, dy * 0.006)
         canvas.style.cursor = 'grabbing'
       }
       d.x = e.clientX
@@ -529,6 +549,7 @@ export class Bench {
       if (!drag || drag.pointer !== e.pointerId) return
       const d = drag
       drag = undefined
+      this.press(d.id, false)
       this.quality(false)
       if (d.key) {
         actions.dial(d.key, d.orig, 'end')
@@ -544,6 +565,7 @@ export class Bench {
       if (!drag) return
       const d = drag
       drag = undefined
+      this.press(d.id, false)
       this.quality(false)
       if (d.key) actions.dial(d.key, d.orig, 'cancel')
       if (canvas.hasPointerCapture(d.pointer)) canvas.releasePointerCapture(d.pointer)
@@ -560,6 +582,7 @@ export class Bench {
     canvas.ondblclick = (e) => {
       const { id } = this.pick(e)
       if (id === 'scope' || id === 'spectrum') actions.camera(id === 'scope' ? 'Main CRT' : 'Spectrum')
+      if (!id) actions.camera('Bench view')
       if (isDial(id)) {
         actions.dial(id, spec(id).initial, 'start')
         actions.dial(id, spec(id).initial, 'drag')

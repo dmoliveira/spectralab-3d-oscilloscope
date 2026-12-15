@@ -47,6 +47,7 @@ export class Lab {
   panel?: Panel
   section: Section = 'A'
   camera: Camera = 'Bench view'
+  customCamera = false
   tab = 'Scope'
   intro = true
   fallback = false
@@ -201,25 +202,37 @@ export class Lab {
         document.fonts.load('700 16px "Inter Variable"'),
         document.fonts.load('600 16px "IBM Plex Mono"'),
       ])
-      this.bench = new Bench(canvas, this.displays, {
-        button: (id) => this.button(id),
-        camera: (c) => this.move(c),
-        focus: (key) => this.focus(key),
-        dial: (key, v, phase) => {
-          if (phase === 'start') this.begin()
-          if (phase === 'drag') this.dial(key, v)
-          if (phase === 'end') this.end()
-          if (phase === 'cancel') {
-            this.end(true)
-            if (key === 'volume') this.dial(key, v)
-          }
+      this.bench = new Bench(
+        canvas,
+        this.displays,
+        {
+          button: (id) => this.button(id),
+          camera: (c) => this.move(c),
+          manual: () => {
+            if (!this.customCamera || this.cameraMenu) {
+              this.customCamera = true
+              this.cameraMenu = false
+              this.refresh()
+            }
+          },
+          focus: (key) => this.focus(key),
+          dial: (key, v, phase) => {
+            if (phase === 'start') this.begin()
+            if (phase === 'drag') this.dial(key, v)
+            if (phase === 'end') this.end()
+            if (phase === 'cancel') {
+              this.end(true)
+              if (key === 'volume') this.dial(key, v)
+            }
+          },
+          hover: (key, x, y) => {
+            this.hover = key ? { key, x, y } : undefined
+            this.refresh()
+          },
+          mark: (id, x) => this.place(id, x),
         },
-        hover: (key, x, y) => {
-          this.hover = key ? { key, x, y } : undefined
-          this.refresh()
-        },
-        mark: (id, x) => this.place(id, x),
-      })
+      )
+      if (this.camera !== 'Bench view') this.bench.move(this.camera)
       if (new URLSearchParams(location.search).has('diagnostics')) {
         Object.defineProperty(canvas, 'inspectPart', {
           value: (id: string) => ({
@@ -321,6 +334,7 @@ export class Lab {
   }
   move(camera: Camera) {
     this.camera = camera
+    this.customCamera = false
     this.cameraMenu = false
     this.bench?.move(camera)
     this.refresh()
@@ -645,7 +659,7 @@ export class Lab {
       if (this.cameraMenu) {
         this.cameraMenu = false
         this.refresh()
-      } else if (this.camera !== 'Bench view') this.move('Bench view')
+      } else if (this.customCamera || this.camera !== 'Bench view') this.move('Bench view')
       else this.open()
       return
     }
