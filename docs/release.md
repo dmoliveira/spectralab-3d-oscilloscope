@@ -36,6 +36,12 @@ The development machine used macOS on Apple M5 Pro, Node 26.15.0 and npm 11.21.3
 | Independent cancellation capture | 8,192 samples at 48 kHz. First 100 ms: A and B RMS 0.282842713 each; sum RMS 1.42 × 10⁻¹⁶ in the measured run. Spectral residual below −120 dB. |
 | Independent beat capture | 144,000 samples. Direct 440 and 442 Hz projections each 0.300000 peak; 2 and 882 Hz both 0.000000 to six decimal places. |
 
+## Customisable bench · local verification
+
+Build `spectralab-a965d69a5b13` passed typechecking, lint, 22 unit/integration cases and 14 browser cases (10 engine-specific skips). All three engines exercised equation presets, phase stepping, view reset, experiment restoration and undo. Chromium also checked camera shortcuts, command search, text entry, reduced-motion power switching, mobile preferences and independent sound activation. A separate motion-enabled check sampled the charge and both CRT canvases through shutdown and restart.
+
+The [customisable bench](images/customise.webp) retained 60.00 FPS on Apple M5 Pro Metal with both lighting variants. Each 60 s orbit submitted 3,601 frames with zero scaled frames and 16.7 ms p95. Standard lighting was ready in 684 ms; Lambert in 554 ms. The comparison below records the preceding build.
+
 ## Rendering evidence
 
 **Apple M5 Pro Metal met the 60 FPS target at full resolution in all four runs.** SwiftShader reached 12.76–23.01 FPS despite reducing resolution for over 99% of frames. Diffuse-only lighting showed no speed advantage, so the default remains standard lighting.

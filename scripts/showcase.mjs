@@ -40,6 +40,13 @@ try {
     await page.locator('.menu').getByText(camera, { exact: true }).click()
     if (camera !== 'Bench view') await snap(camera.toLowerCase().replace(' ', '-'))
   }
+  await click('Customise')
+  await click('Orchid')
+  await click('Night shift')
+  await click('front sticker: Sunset')
+  await page.getByLabel('Pocket RMS meter').check()
+  await snap('customise')
+  await click('Reset style')
   await click('Visual maths')
   await page.getByLabel('Main display').selectOption('Helix')
   await snap('helix')

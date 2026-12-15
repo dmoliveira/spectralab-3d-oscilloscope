@@ -25,6 +25,12 @@ flowchart LR
 - Square, pulse and saw use polynomial edge correction by default. Triangle uses corner smoothing. Ideal mode samples the formula directly. Neither correction nor source band limiting guarantees that nonlinear products are alias-free. White noise uses a seeded 32-bit LCG with uniform range [−1, 1). A linear chirp integrates the midpoint frequency per step.
 - Fourier square sums `4 sin(kθ)/(πk)` for odd positive `k` strictly below Nyquist. Biquads use normalised coefficients and transposed direct form II. A and B are pre-filter; result is post-filter.
 
+## Bench effects
+
+The optional pocket meter reads the same result RMS and interval as Inspect. The analogue scale ends at 1 u; the digital value reports over-range readings. Power changes stop or start acquisition immediately. An exponential charge envelope drives the LED, readouts, vertical deflection and phosphor afterglow. Reversing the switch mid-fade continues from the current brightness. Reduced motion skips the power transition and holds the grain still. Clean precision mode removes both effects.
+
+CRT grain is a cached display texture. It can appear in a CRT PNG, but never enters the sample ring. Switches, knobs and capture use a separate, opt-in Web Audio output. Neither this output nor the listening monitor enters the WAV. Bench preferences live in local storage separately from experiment presets; sound permissions are not saved.
+
 ## Read a spectrum
 
 The forward transform uses a negative exponent and no scale. The inverse divides by N. Windows are periodic: for Hann, `w[n] = 0.5 − 0.5 cos(2πn/N)`. Default N = 8,192, sample rate = 48,000 Hz, nominal hop = N/2, observation = 170.67 ms. The UI can coalesce updates. The history plots retain the latest 100 displayed slices, not a gap-free STFT recording.

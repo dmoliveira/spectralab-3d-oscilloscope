@@ -51,14 +51,22 @@ Each link opens the instrument with a reproducible starting patch. Predict, adju
 
 ## 🔭 Explore the bench
 
-- **Rotate and zoom.** Drag the case, scroll, or use the camera menu. Double-click a CRT for detail. Click a knob for exact entry, or hold Shift while dragging for fine changes.
+- **Rotate and zoom.** Drag the case, scroll, or use the camera menu. Double-click a CRT for detail. Press `R` or double-click the case to recentre. Click a knob for exact entry, or hold Shift while dragging for fine changes.
 - **Generate and combine.** Sine, cosine, square, triangle, saw, pulse, seeded white noise, linear chirp and Fourier square. Add, subtract or multiply. Apply a low-pass, high-pass, band-pass or notch biquad.
 - **Analyse.** Select 256–65,536 samples, four windows, log or linear frequency, dB, peak or power density. Inspect raw levels, crossing rate and individual bins.
-- **Visualise.** Open **ƒ(x)** for a unit circle, phase vectors, complex helix, XY figure, harmonic stack, spectrogram or waterfall. Step the illustration by 15° without changing pitch.
+- **Visualise.** Open **ƒ(x)** (`X`) for ten equation presets and live formulae. Step the illustration by 15° without changing pitch. **Restore experiment** returns to your original settings; **Reset to defaults** loads the starting lab or instrument.
 - **Save and share.** Capture a frame, annotate in Notebook, save named snapshots locally or export CSV, metadata, float WAV, PNG, Markdown and JSON. Shared URLs carry settings only.
-- **Use the keyboard.** Tab through Controls. Use arrows, Page Up/Down and Enter. `M` toggles sound, `Space` pauses, `?` shows shortcuts. A Canvas 2D view works without WebGL.
+- **Use the keyboard.** Press `?` or `Ctrl/⌘ K` to find and run a command. `0`–`6` recall camera views, `A` and `B` jump to channel controls, `Space` pauses, `.` steps one sample and `K` captures. See the [shortcut guide](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html#shortcuts). A Canvas 2D view works without WebGL.
 
 [![SpectraLab's rotatable OS-8800 and the mathematical helix view](docs/images/helix.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/)
+
+## 🎨 Make the bench yours
+
+Open **Customise** (`T`) to mix six instrument skins with six backgrounds. Add a sticker to either face and press `6` to see the signed [rear plate](docs/images/rear.webp). Press `V` for a moving-needle RMS meter. Your choices stay in this browser.
+
+Try `P` to watch the tubes warm up and fade. Adjust CRT grain or use clean precision mode (`H`). Mechanical sounds (`Shift M`) and the signal monitor (`M`) start off and operate independently.
+
+[![Orchid instrument, sunset sticker and pocket meter on the Night shift bench](docs/images/customise.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/)
 
 ## 📐 Reproduce the analysis
 

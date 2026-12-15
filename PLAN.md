@@ -9,6 +9,7 @@ The shipping target is a local-first, introductory signal processing laboratory.
 - [x] M3 introductory curriculum — ten measured experiments, mathematical projections, notebook, CSV/WAV/PNG/JSON/Markdown, accessibility controls, offline shell and deployment checks.
 - [x] Selected extensions — four biquad filters, a measured hum-rejection lab, direct DFT sampler, bounded spectrogram and waterfall, printable worksheet and teacher material.
 - [x] M3 orbit profile — both standard and diffuse-only lighting sustained 60 FPS at full resolution on Apple M5 Pro Metal. SwiftShader missed the target in both run orders. See the [renderer comparison](docs/release.md#rendering-evidence).
+- [x] Bench customisation — six finishes, six rooms, two sticker positions, signed rear plate, pocket RMS meter, CRT power and grain effects, optional mechanical sounds, searchable commands and ten reversible Visual maths examples.
 
 Published [GitHub Pages build](https://dmoliveira.github.io/spectralab-3d-oscilloscope/) at `8ed9ad1`. All five production smoke checks passed. Evidence: [release report](docs/release.md). The introductory product is usable; the full field-guide acceptance contract has outstanding items.
 
