@@ -223,3 +223,41 @@ test('installed shell survives offline reload, works without audio device', asyn
   await entry(page, 'B Phase exact', 180)
   await expect(pass(page)).toBeVisible()
 })
+
+test('a returning tab can update a stale shell and reopen the new panels offline', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Service worker upgrade and offline emulation')
+  await fallback(page)
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.goto('./customise.html')
+  await expect(button(page, 'Customise').getByText('Customise')).toBeVisible()
+  await button(page, 'Night shift').click()
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+
+  // A normal navigation should revalidate HTML even while the installed copy is stale.
+  await page.evaluate(async () => {
+    const name = (await caches.keys()).find((key) => key.startsWith('spectralab-'))
+    if (!name) throw Error('Missing offline cache')
+    const shell = await caches.open(name)
+    await shell.put('./maths.html', new Response('Old version', { headers: { 'Content-Type': 'text/html' } }))
+  })
+  await page.goto('./maths.html')
+  await button(page, 'Sine helix').click()
+  await button(page, 'Advance 15°').click()
+
+  // A different worker URL triggers a real install in the same scope with the tab still in use.
+  await page.evaluate(async () => {
+    document.documentElement.dataset.build = 'previous'
+    await navigator.serviceWorker.register('./sw.js?upgrade', { scope: './' })
+  })
+  await expect(button(page, 'Reload')).toBeVisible()
+  await expect(page.getByText(/A angle: 15°/)).toBeVisible()
+  await context.setOffline(true)
+  await button(page, 'Reload').click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-build', 'previous')
+  await expect(button(page, 'Reset to defaults')).toBeVisible()
+  await expect(page.locator('.workspace')).toHaveAttribute('data-room', 'Night shift')
+})
