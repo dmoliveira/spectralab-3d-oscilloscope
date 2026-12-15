@@ -34,7 +34,7 @@ import { BandTools, BinSummary, Generators, PhasorContext, Warnings } from './wo
 import { outside, spectrumBand } from './ranges'
 import { pathName } from './axes'
 import { quantity } from './entry'
-import { cursorReadings, periodMarks, snaps } from './cursors'
+import { cursorReadings, cursorTime, periodMarks, snaps } from './cursors'
 import './maths.css'
 
 export function Tabs<T extends string>({
@@ -98,6 +98,7 @@ export function NumberBox({
   step = 0.01,
   unit = '',
   integer = false,
+  show,
 }: {
   name: string
   n: number
@@ -107,6 +108,7 @@ export function NumberBox({
   step?: number
   unit?: string
   integer?: boolean
+  show?: (n: number) => string
 }) {
   const [draft, edit] = useState<string>()
   const [error, warn] = useState(false)
@@ -118,7 +120,7 @@ export function NumberBox({
         <input
           aria-invalid={error}
           aria-describedby={error ? errorId : undefined}
-          value={draft ?? (name === 'Q' ? round(n, 4) : n)}
+          value={draft ?? show?.(n) ?? (name === 'Q' ? round(n, 4) : n)}
           onFocus={(e) => e.currentTarget.select()}
           onInput={(e) => {
             edit(e.currentTarget.value)
@@ -630,6 +632,7 @@ export function Marks({ bins = false }: { bins?: boolean }) {
           key={`${amplitude}-${i}`}
           name={`${bins ? 'Peak' : 'Cursor'} ${i + 1} (${bins ? 'Hz' : amplitude ? 'u' : 's'})`}
           unit={bins ? 'Hz' : amplitude ? 'u' : 's'}
+          show={bins || amplitude ? undefined : cursorTime}
           n={n}
           min={amplitude ? m.p.pan - 4 * m.p.gain : 0}
           max={bins ? (m.current?.fs ?? 48000) / 2 : amplitude ? m.p.pan + 4 * m.p.gain : span}
@@ -658,11 +661,11 @@ function CursorInfo() {
   return (
     <>
       <div class="reading">
-        Δt {time(dt)} · 1/Δt {reciprocal ? hz(reciprocal) : '—'}
+        Δt {cursorTime(dt)} · 1/Δt {reciprocal ? hz(reciprocal) : '—'}
         {visible ? (
           <>
             {' '}
-            · Δy {round(dy, 5)} u
+            · Δy {round(dy, 5)} u (interpolated)
             <br />
             Nearest samples: {round(a, 5)} → {round(b, 5)} u
           </>
@@ -701,6 +704,7 @@ function CursorTools() {
         disabled={!period}
         onClick={() => {
           if (period) {
+            if (m.run) m.freezeTrace()
             m.marks[0] = period[0]
             m.setMark(1, period[1])
           }
@@ -710,7 +714,7 @@ function CursorTools() {
       </button>
       <small>
         {period
-          ? 'Based on consecutive rising mean crossings. Use with a single steady tone.'
+          ? 'Pauses on two consecutive rising mean crossings. Use with a single steady tone.'
           : 'Need two consistent rising crossings on screen. Try increasing Time / div.'}
       </small>
       <details>

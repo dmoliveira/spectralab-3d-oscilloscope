@@ -4,7 +4,7 @@ import { axes, compatibleSum, matchesSum, pathName } from './axes'
 import { advisories, estimate, fold, hiddenPeak, spectrumBand } from './ranges'
 import { bandModes, hz, initial, round, time, type Patch } from './state'
 import { db } from './dsp/analysis'
-import { cursorReadings } from './cursors'
+import { cursorReadings, cursorTime } from './cursors'
 
 function changeMode(bandMode: Patch['bandMode']) {
   const { p, current: r } = m
@@ -311,7 +311,7 @@ export function Readings() {
               </div>
               {m.view.markMode === 'time' && (
                 <div>
-                  Δt {time(dt)} · 1/Δt {reciprocal ? hz(reciprocal) : '—'}
+                  Δt {cursorTime(dt)} · 1/Δt {reciprocal ? hz(reciprocal) : '—'}
                 </div>
               )}
               {m.view.markMode === 'amplitude' && <div>Δy {round(m.levels[1] - m.levels[0], 5)} u</div>}
