@@ -2,6 +2,65 @@ import { expect, test, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
+test('Learn explains the 3D faceplate without operating it or changing a running lab', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 reference')
+  await page.goto('./?diagnostics=1#lab=5')
+  type Part = { x: number; y: number; index: number }
+  const part = (id: string) =>
+    page
+      .locator('#bench')
+      .evaluate(
+        (canvas, id) =>
+          (canvas as HTMLCanvasElement & { inspectPart?: (id: string) => Part }).inspectPart?.(id),
+        id,
+      )
+  await expect.poll(async () => (await part('b.phase'))?.index).toBeGreaterThan(0)
+  const field = page.getByLabel('B Phase exact')
+  await field.fill('135')
+  await field.press('Enter')
+  const phase = await part('b.phase')
+  if (!phase) throw Error('Missing phase knob')
+  await page.mouse.move(phase.x, phase.y)
+  await expect(page.getByRole('tooltip')).toContainText('135°')
+  await page.keyboard.press('e')
+  const heading = page.locator('aside h2')
+  await expect(heading).toHaveText('B Phase')
+  await page.getByRole('slider', { name: 'Practice B Phase' }).press('End')
+  await expect(page.getByRole('img', { name: /B Phase at 360°/ })).toBeVisible()
+  await page.mouse.dblclick(phase.x, phase.y)
+  for (const [id, name] of [
+    ['power', 'Power'],
+    ['mute', 'Audio monitor'],
+    ['scope', 'Oscilloscope'],
+    ['spectrum', 'Spectrum analyser'],
+  ]) {
+    const hit = await part(id)
+    if (!hit) throw Error(`Missing ${name}`)
+    await page.mouse.move(hit.x, hit.y)
+    await expect(page.getByRole('tooltip')).toContainText(name)
+    await page.mouse.click(hit.x, hit.y)
+    await expect(heading).toHaveText(name)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+  }
+  // The number printed between two knobs is a target in its own right.
+  const frequency = await part('a.hz')
+  const peak = await part('a.peak')
+  if (!frequency || !peak) throw Error('Missing channel A')
+  await page.mouse.click((frequency.x + peak.x) / 2, (frequency.y + peak.y) / 2)
+  await expect(heading).toHaveText('A Frequency')
+  await button(page, 'Capture').click()
+  await expect(heading).toHaveText('Capture')
+  await page.keyboard.press('Escape')
+  await expect(field).toHaveValue('135')
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect(button(page, 'Enable audio')).toBeVisible()
+  await page.mouse.click(phase.x, phase.y)
+  await expect(field).toBeFocused()
+})
+
 test('visual presets restore a customised experiment and reset to the lesson independently', async ({
   page,
 }) => {
