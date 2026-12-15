@@ -27,8 +27,9 @@ import {
   VolumeX,
   Activity as WaveIcon,
 } from 'lucide-preact'
-import { lab as m, type Panel } from './lab'
+import { lab as m } from './lab'
 import { Drawer, support } from './panels'
+import { Shortcuts } from './shortcuts'
 import { Meter } from './meter'
 import { Tabs } from './controls'
 import { format, spec, value } from './state'
@@ -36,7 +37,6 @@ import '@fontsource/ibm-plex-mono/latin-600.css'
 import './style.css'
 import './bench.css'
 
-const toggle = (p: Panel) => m.open(m.panel === p ? undefined : p)
 function Header() {
   const inLab = m.panel === 'Experiment' || m.panel === 'Guided labs'
   return (
@@ -53,7 +53,8 @@ function Header() {
         <button
           aria-label="Guided labs"
           aria-current={inLab ? 'page' : undefined}
-          onClick={() => toggle('Guided labs')}
+          title="Guided labs · L"
+          onClick={() => m.toggle('Guided labs')}
         >
           <BookOpen />
           <span>Guided labs</span>
@@ -61,7 +62,8 @@ function Header() {
         <button
           aria-label="Notebook"
           aria-current={m.panel === 'Notebook' ? 'page' : undefined}
-          onClick={() => toggle('Notebook')}
+          title="Notebook · N"
+          onClick={() => m.toggle('Notebook')}
         >
           <NotebookPen />
           <span>Notebook</span>
@@ -77,17 +79,18 @@ function Header() {
           <Palette />
           <span>Customise</span>
         </button>
-        <button title="Guide" aria-label="Guide" onClick={() => toggle('Guide')}>
+        <button title="Guide · G" aria-label="Guide" onClick={() => m.toggle('Guide')}>
           <CircleHelp />
           <span>Guide</span>
         </button>
-        <button title="Share" aria-label="Share" onClick={() => toggle('Share')}>
+        <button title="Share" aria-label="Share" onClick={() => m.toggle('Share')}>
           <Share2 />
           <span>Share</span>
         </button>
         <i />
         <button
           class={`audio ${m.muted ? '' : 'listening'}`}
+          title="Signal monitor · M"
           aria-label={m.muted ? 'Enable audio' : 'Mute audio'}
           onClick={() => void m.audio()}
         >
@@ -143,8 +146,8 @@ function Bar() {
         <button
           class="math"
           aria-label="Visual maths"
-          title="Visual maths"
-          onClick={() => toggle('Visual maths')}
+          title="Visual maths · X"
+          onClick={() => m.toggle('Visual maths')}
         >
           ƒ<span>(x)</span>
         </button>
@@ -163,7 +166,7 @@ function Bar() {
             {m.run ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </button>
           {!m.run && m.power && (
-            <button aria-label="Step" title="Advance one sample" onClick={() => m.step()}>
+            <button aria-label="Step" title="Advance one sample · ." onClick={() => m.step()}>
               <StepForward />
             </button>
           )}
@@ -177,11 +180,16 @@ function Bar() {
           >
             <CameraIcon />
           </button>
-          <button aria-label="Inspect" title="Inspect measurements" onClick={() => toggle('Inspect')}>
+          <button aria-label="Inspect" title="Inspect · I" onClick={() => m.toggle('Inspect')}>
             <ScanLine />
           </button>
         </div>
-        <button class="openControls" aria-label="Controls" onClick={() => toggle('Controls')}>
+        <button
+          class="openControls"
+          title="Controls · C"
+          aria-label="Controls"
+          onClick={() => m.toggle('Controls')}
+        >
           <SlidersHorizontal />
           <span>Controls</span>
         </button>
@@ -282,9 +290,13 @@ function App() {
                 </>
               )}
             </div>
-            <button onClick={() => toggle('Shortcuts')}>
+            <button
+              aria-label="Shortcuts"
+              title="Search commands · ? or Ctrl/⌘ K"
+              onClick={() => m.showCommands()}
+            >
               <Keyboard />
-              Shortcuts
+              Shortcuts <kbd>?</kbd>
             </button>
             <a href={support} target="_blank" rel="noreferrer">
               <Heart />
@@ -315,6 +327,7 @@ function App() {
         <div role="status" class={m.message ? 'toast' : ''}>
           {m.message}
         </div>
+        {m.commandsOpen && <Shortcuts />}
       </main>
     </>
   )

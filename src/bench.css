@@ -165,6 +165,109 @@ button.meter {
     padding-block: 6px;
   }
 }
+kbd {
+  display: inline-block;
+  border: 1px solid #ffffff29;
+  background: #ffffff0e;
+  border-radius: 5px;
+  font: 600 11px / 18px var(--mono);
+  padding: 0 5px;
+  min-width: 20px;
+  text-align: center;
+}
+.commands {
+  border: 1px solid #ffffff2e;
+  background: #1a1e21;
+  color: #f1f4f5;
+  padding: 0;
+  box-shadow: 0 28px 80px #0009;
+  border-radius: 16px;
+  width: min(500px, 94vw);
+  margin-block-start: max(8dvh, calc(50dvh - 320px));
+}
+.commands::backdrop {
+  background: #06080bbd;
+  backdrop-filter: blur(5px);
+}
+.commands > div {
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, 83dvh);
+}
+.command-search,
+.command-help {
+  display: flex;
+  align-items: center;
+  padding: 8px 17px;
+  gap: 8px;
+  flex: none;
+}
+.command-search {
+  border-bottom: 1px solid var(--line);
+}
+.command-search:focus-within {
+  color: var(--orange);
+}
+.command-search button {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+.commands .command-search input {
+  background: none;
+  color: white;
+  border: 0;
+  font-size: 16px;
+  flex: 1;
+  outline: 0;
+  padding: 6px;
+}
+.command-body {
+  overflow: auto;
+  padding: 0 10px 12px;
+  overscroll-behavior: contain;
+  scrollbar-color: #444b50 transparent;
+}
+.command-body .eyebrow {
+  padding: 18px 11px 7px;
+}
+.command-body button {
+  padding: 9px 11px;
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 7px;
+  white-space: normal;
+  text-align: left;
+  min-height: 41px;
+}
+.command-body button:hover {
+  background: #ffffff0e;
+}
+.command-body button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--orange) 16%, #1a1e21);
+}
+.command-body span {
+  display: flex;
+  gap: 4px;
+  color: #c3c9cc;
+  white-space: nowrap;
+}
+.key-help {
+  font-size: 13px;
+  color: #c8ced1;
+  line-height: 1.5;
+}
+.key-help p,
+p.key-help {
+  padding: 5px 11px;
+}
+.command-help {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding: 12px;
+}
 @keyframes lift {
   from {
     opacity: 0;
@@ -218,6 +321,9 @@ aside {
       14px 14px,
       14px 14px,
       100% 100%;
+  }
+  .command-help {
+    font-size: 11px;
   }
 }
 @media (max-width: 370px) {

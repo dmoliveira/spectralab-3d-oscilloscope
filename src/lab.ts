@@ -21,6 +21,7 @@ import type { Bench, Camera } from './scene/bench'
 import { AudioMonitor } from './audio/listen'
 import { Foley } from './audio/foley'
 import { finishesByName, readAppearance, type Appearance } from './appearance'
+import { shortcut } from './commands'
 import { all, remove, save, type Capture, type RecordEntry } from './io'
 
 export type Panel =
@@ -32,7 +33,6 @@ export type Panel =
   | 'Guide'
   | 'Share'
   | 'Visual maths'
-  | 'Shortcuts'
   | 'Customise'
 export type Section = 'A' | 'B' | 'Scope' | 'FFT' | 'Display'
 export class Lab {
@@ -52,6 +52,7 @@ export class Lab {
   section: Section = 'A'
   camera: Camera = 'Bench view'
   customCamera = false
+  commandsOpen = false
   tab = 'Scope'
   intro = !this.look.meter
   fallback = false
@@ -381,6 +382,11 @@ export class Lab {
   toggle(panel: Panel) {
     this.open(this.panel === panel ? undefined : panel)
   }
+  showCommands(on = true) {
+    this.cameraMenu = false
+    this.commandsOpen = on
+    this.refresh()
+  }
   move(camera: Camera) {
     this.camera = camera
     this.customCamera = false
@@ -704,6 +710,7 @@ export class Lab {
     this.open('Notebook')
   }
   keys(e: KeyboardEvent) {
+    if (this.commandsOpen || e.isComposing) return
     if (e.key === 'Escape') {
       if (this.start) {
         this.end(true)
@@ -716,19 +723,7 @@ export class Lab {
       else this.open()
       return
     }
-    if ((e.target as Element).matches('input,textarea,select,[contenteditable]')) return
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault()
-      this.undo(e.shiftKey)
-      return
-    }
-    if (e.altKey || e.ctrlKey || e.metaKey) return
-    if (e.key === ' ' && !(e.target as Element).closest('button,a')) {
-      e.preventDefault()
-      this.running(!this.run)
-    }
-    if (e.key.toLowerCase() === 'm') void this.audio()
-    if (e.key === '?') this.open('Shortcuts')
+    shortcut(this, e)
   }
   slider(key: Key, u: number) {
     this.dial(key, normal(key, u))

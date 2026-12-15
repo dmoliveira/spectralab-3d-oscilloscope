@@ -372,14 +372,14 @@ function Guide() {
       </p>
       <p>
         Drag a knob upwards to increase its setting. Hold Shift for precision, or click the knob for exact
-        entry. Drag the case to orbit.
+        entry. Drag the case to orbit. Double-click the case or press R to recentre.
       </p>
       <button class="primary" onClick={() => m.lesson(4)}>
         <FlaskConical />
         Try phase cancellation
       </button>
       <button onClick={() => m.home()}>Home experiment</button>
-      <button onClick={() => m.open('Shortcuts')}>Keyboard shortcuts</button>
+      <button onClick={() => m.showCommands()}>Keyboard shortcuts</button>
       <button onClick={() => m.open('Customise')}>Customise the bench</button>
       <a href="guide.html" target="_blank" rel="noreferrer">
         Learner &amp; teacher guide <ArrowUpRight />
@@ -406,33 +406,6 @@ function Guide() {
     </>
   )
 }
-function Shortcuts() {
-  return (
-    <>
-      {Object.entries({
-        Space: 'Run / pause',
-        M: 'Toggle mute',
-        '⌘ / Ctrl Z': 'Undo',
-        '+ Shift': 'Redo',
-        Escape: 'Reset camera / close',
-        '?': 'Shortcuts',
-        '↑ ↓ ← →': 'Step focused slider',
-        'Page up / down': 'Ten steps',
-        'Home / End': 'Limits',
-        Enter: 'Exact entry',
-      }).map(([k, v]) => (
-        <div class="spread" key={k}>
-          <kbd>{k}</kbd>
-          {v}
-        </div>
-      ))}
-      <p>
-        In Controls, use Tab to reach each field. Enter frequencies as 440, 440 Hz or 0.44 kHz. Double-click a
-        screen to enlarge it, or choose a camera view.
-      </p>
-    </>
-  )
-}
 const panels: Record<Panel, () => preact.JSX.Element> = {
   'Guided labs': Labs,
   Experiment,
@@ -442,7 +415,6 @@ const panels: Record<Panel, () => preact.JSX.Element> = {
   Guide,
   Share,
   'Visual maths': Maths,
-  Shortcuts,
   Customise,
 }
 export function Drawer({ panel }: { panel: Panel }) {
