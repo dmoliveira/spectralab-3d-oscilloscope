@@ -169,7 +169,7 @@ export function explain(id: Part, lab: Lab): Explanation {
         reading: power ? 'On' : 'Standby',
         summary: 'Wakes the instrument or puts it in standby while keeping your settings.',
         detail:
-          'Standby stops new measurements, darkens both screens and mutes the monitor. Pause instead if you want to study a frozen wave.',
+          'Standby stops measurement and mutes audio. The screens and lamps fade as if a capacitor were discharging. Power on again to see them brighten. Pause instead to freeze a wave.',
         tryIt:
           'Switch to standby, then power on again. Check the frequency readout. The setting is still there and audio starts muted.',
         target: 'Display',

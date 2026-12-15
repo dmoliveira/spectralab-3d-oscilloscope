@@ -19,6 +19,7 @@ import {
   Pause,
   Play,
   Plus,
+  Power,
   RotateCcw,
   ScanLine,
   Share2,
@@ -179,8 +180,8 @@ function Bar() {
             {...learnEvents(m.power ? 'run' : 'power')}
           >
             <em class={m.run ? 'live' : ''} />
-            <span>{m.power ? (m.run ? 'Running' : 'Paused') : 'Standby'}</span>
-            {m.run ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+            <span>{m.power ? (m.run ? 'Running' : 'Paused') : 'Power on'}</span>
+            {!m.power ? <Power /> : m.run ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </button>
           {!m.run && m.power && (
             <button
