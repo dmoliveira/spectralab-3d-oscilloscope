@@ -307,7 +307,7 @@ export function Readings() {
           {p.plot === 'Scope' && (
             <>
               <div>
-                RMS {round(r.stats.rms, 5)} u · {time(r.stats.seconds)} interval
+                {pathName(p)} · {hz(r.fs)} · RMS {round(r.stats.rms, 5)} u · last {time(r.stats.seconds)}
               </div>
               {m.view.markMode === 'time' && (
                 <div>

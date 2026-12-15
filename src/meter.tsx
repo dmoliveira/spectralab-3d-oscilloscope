@@ -1,5 +1,6 @@
 import { lab as m } from './lab'
-import { time } from './state'
+import { hz, time } from './state'
+import { pathName } from './axes'
 import { learnEvents } from './learn'
 
 // Linear 0–1 u movement. The separate numeric readout continues above full scale.
@@ -14,7 +15,8 @@ const scale = Array.from({ length: 21 }, (_, i) => (
   </g>
 ))
 export function Meter() {
-  const stats = m.power ? m.current?.stats : undefined
+  const r = m.power ? m.current : undefined
+  const stats = r?.stats
   const rms = stats?.rms ?? 0
   return (
     <button
@@ -39,6 +41,11 @@ export function Meter() {
         </text>
       </svg>
       <span>
+        {r && (
+          <small>
+            {pathName(m.p)} · {hz(r.fs)}
+          </small>
+        )}
         <small>{stats ? time(stats.seconds) : m.power ? '…' : 'STANDBY'}</small>
         <strong class={rms > 1 ? 'over' : ''}>{stats ? `${rms.toFixed(3)} u` : '—'}</strong>
       </span>

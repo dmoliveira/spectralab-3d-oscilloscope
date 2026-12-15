@@ -8,6 +8,7 @@ export class Scope {
   ring: Ring
   e
   span: number
+  measurementSize: number
   fftSize: number
   hop: number
   margin: number
@@ -18,10 +19,14 @@ export class Scope {
     public fs: number,
   ) {
     this.span = Math.max(1, Math.ceil(10 * p.time * fs))
+    this.measurementSize = Math.max(this.span, Math.round(fs * 0.1))
     this.fftSize = p.sampler || p.size
     this.hop = this.fftSize / 2
-    this.margin = Math.ceil(fs * Math.min(10, Math.max(0.05, 2 / Math.min(p.a.hz, p.b.hz), p.holdoff)))
-    const n = Math.max(this.fftSize, this.span + this.margin + 8, Math.round(fs * 0.1))
+    // An unrelated generator must not move the initial result window either.
+    const a = p.a.enabled && (p.mix !== 'B' || p.trigger === 'a') ? p.a.hz : Infinity
+    const b = p.b.enabled && (p.mix !== 'A' || p.trigger === 'b') ? p.b.hz : Infinity
+    this.margin = Math.ceil(fs * Math.min(10, Math.max(0.05, 2 / Math.min(a, b), p.holdoff)))
+    const n = Math.max(this.fftSize, this.span + this.margin + 8, this.measurementSize)
     this.ring = new Ring(n + 8192)
     this.e = engine(p, fs)
     this.advance(n)
@@ -30,7 +35,7 @@ export class Scope {
     this.ring.write(this.p, this.e, n)
   }
   capture() {
-    const count = Math.max(this.fftSize, this.span, Math.round(this.fs * 0.1))
+    const count = Math.max(this.fftSize, this.measurementSize)
     return { data: this.ring.capture(this.e.index, count), start: this.e.index - count, fs: this.fs, count }
   }
   frame() {
@@ -48,8 +53,7 @@ export class Scope {
     const start = Math.floor(left),
       offset = left - start
     const data = ring.capture(start + span + 2, span + 2, e.index)
-    const seconds = p.a.hz < 100 ? Math.max(0.1, Math.min(1, p.time * 10)) : 0.1
-    const stats = measure(ring.read('result', e.index, Math.round(fs * seconds)), fs)
+    const stats = measure(ring.read('result', e.index, this.measurementSize), fs)
     if (e.index - this.lastFFT >= this.hop) {
       this.fft = spectrum(
         ring.read('result', e.index, this.fftSize),

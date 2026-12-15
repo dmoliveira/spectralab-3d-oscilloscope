@@ -791,7 +791,7 @@ export function Inspect() {
         Epoch {r.epoch} · Sample {r.index.toLocaleString()} · {r.locked ? 'Triggered' : 'Free / waiting'}
       </small>
       <h3>
-        {pathName(m.p)} · {time(s.seconds)} interval
+        {pathName(m.p)} · {hz(r.fs)} · last {time(s.seconds)}
       </h3>
       <div class="metrics">
         {Object.entries({
@@ -810,7 +810,11 @@ export function Inspect() {
           </div>
         ))}
       </div>
-      <small>Crossing rate and period describe a single steady tone best.</small>
+      <small>
+        {s.hz
+          ? 'Crossing rate and period describe a single steady tone best.'
+          : 'A rate needs two rising mean crossings above the noise floor. Try increasing Time / div.'}
+      </small>
       <small>
         {time(m.p.time)}/div · {m.p.gain} u/div · {m.p.trigger.toUpperCase()} {m.p.edge}
       </small>

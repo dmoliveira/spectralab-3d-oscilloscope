@@ -37,16 +37,16 @@ export function cursorReadings(marks: number[], r: Reading) {
 
 // Place both cursors on real crossings inside the visible record. Never
 // extrapolate across the display edge from the generator's nominal frequency.
-export function periodMarks(r: Reading, span: number) {
+export function periodMarks(r: Pick<Reading, 'data' | 'stats' | 'fs' | 'offset'>, span: number) {
   const x = r.data.result,
-    { hz, mean } = r.stats
-  if (!hz) return
+    { hz, mean, pp } = r.stats
+  if (pp <= 1e-6) return
   let last: number | undefined
   for (let i = 1; i < x.length; i++) {
     if (x[i - 1] >= mean || x[i] < mean) continue
     const t = (i - 1 + (mean - x[i - 1]) / (x[i] - x[i - 1]) - r.offset) / r.fs
     if (t < 0 || t > span) continue
-    if (last !== undefined && Math.abs((t - last) * hz - 1) < 0.03) return [last, t]
+    if (last !== undefined && (!hz || Math.abs((t - last) * hz - 1) < 0.03)) return [last, t]
     last = t
   }
 }
