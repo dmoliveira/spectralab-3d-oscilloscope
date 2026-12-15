@@ -193,6 +193,11 @@ test('bench style persists locally; mechanical sounds and the tone start off', a
   test.skip(browserName !== 'chromium', 'WebGL2 and audio reference')
   await page.setViewportSize({ width: 320, height: 760 })
   await page.goto('./')
+  await expect(page.locator('footer .release')).toContainText(/v\d+\.\d+\.\d+/)
+  await expect(page.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
+    'href',
+    'https://github.com/dmoliveira/spectralab-3d-oscilloscope',
+  )
   await button(page, 'Customise').click()
   await button(page, 'Midnight').click()
   await button(page, 'Night shift').click()
@@ -218,4 +223,60 @@ test('bench style persists locally; mechanical sounds and the tone start off', a
   await expect(button(page, 'Classic')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.workspace')).toHaveAttribute('data-room', 'Workshop')
   expect(await page.evaluate(() => document.body.scrollWidth - innerWidth)).toBe(0)
+})
+
+test('stickers cross a visible edge by dragging and stay individually editable after reload', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 reference')
+  await page.goto('./stickers.html?diagnostics=1')
+  const canvas = page.locator('#bench')
+  const placement = () => page.evaluate(() => JSON.parse(localStorage.getItem('bench-1') ?? '{}').stickers)
+  await button(page, 'Top').click()
+  await button(page, 'top sticker: Bolt').click()
+  await button(page, 'Increase sticker size').click()
+  await button(page, 'Rotate sticker right').click()
+  const [start] = await placement()
+  await page.keyboard.press('2')
+  await expect
+    .poll(() =>
+      canvas.evaluate((el) => {
+        const pose = (
+          el as HTMLCanvasElement & { inspectPart?: (id: string) => { camera: number[] } }
+        ).inspectPart?.('power')
+        return pose && pose.camera[0] > 500 && pose.camera[2] > 500
+      }),
+    )
+    .toBe(true)
+  // In Orbit the upper case is above the screens; the right wall is to
+  // their right. Place by tapping, then grab that print and cross the fold.
+  const box = await canvas.boundingBox()
+  if (!box) throw Error('Missing bench')
+  const x = box.x + box.width * 0.57,
+    y = box.y + box.height * 0.25
+  await page.mouse.click(x, y)
+  expect((await placement())[0]).toMatchObject({ side: 'Top', x: expect.any(Number) })
+  expect((await placement())[0].x).not.toBe(start.x)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.74, box.y + box.height * 0.68, { steps: 9 })
+  await page.mouse.up()
+  const [moved] = await placement()
+  expect(moved).toMatchObject({ side: 'Right', design: 'Bolt', size: start.size, angle: start.angle + 90 })
+  await button(page, 'Right').click()
+  await button(page, 'right sticker: Bolt').click()
+  await button(page, 'Decrease sticker size').click()
+  const copies = await placement()
+  expect(copies).toHaveLength(2)
+  expect(copies[1].size).toBeLessThan(copies[0].size)
+  await page.reload()
+  await page.getByLabel('Edit sticker').selectOption('0')
+  await expect(page.getByRole('slider', { name: 'Sticker rotation' })).toHaveValue(String(moved.angle))
+  await page.locator('.print-position summary').click()
+  await page.getByRole('combobox', { name: 'Move to' }).selectOption('Bottom')
+  await expect(page.getByLabel('Edit sticker')).toHaveValue('0')
+  expect((await placement())[0].side).toBe('Bottom')
+  await button(page, 'Remove').click()
+  expect(await placement()).toEqual(copies.slice(1))
+  await expect(button(page, 'Enable audio')).toBeVisible()
 })
