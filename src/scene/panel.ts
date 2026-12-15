@@ -1,6 +1,8 @@
 import { format, type Key, value } from '../state'
 import type { View } from '../displays'
 import { tau } from '../dsp/engine'
+import type { Finish, Sticker } from '../appearance'
+import { applySticker } from '../stickers'
 
 export const knobs: { x: number; y: number; r: number; key: Key }[] = [
   { x: 487, y: 77, r: 15, key: 'time' },
@@ -71,7 +73,7 @@ function stroke(c: C, x: number, y: number, u: number, v: number, col = '#666961
   c.lineTo(u, v)
   c.stroke()
 }
-function scale(c: C, r: number) {
+function scale(c: C, r: number, ink: string, highlight: string) {
   c.save()
   c.shadowColor = '#100f0dbc'
   c.shadowBlur = 15
@@ -91,18 +93,22 @@ function scale(c: C, r: number) {
       -r - 1.7,
       0,
       -r - (i % 5 === 0 ? 5 : 3.25),
-      i === 10 ? '#ca4922' : '#383c37',
+      i === 10 ? highlight : ink,
       i % 5 === 0 ? 0.95 : 0.48,
     )
     c.restore()
   }
 }
-export function plate() {
+export function plate(finish: Finish, sticker: Sticker) {
   const c = surface(580, 300)
+  const { dark, face, accent } = finish
+  const ink = dark ? '#f4f6ee' : colours.dark
+  const rule = dark ? '#adbdc5' : '#5d635d'
+  const print = (s: string, x: number, y: number, size = 5.5) => text(c, s, x, y, size, ink)
   const grad = c.createLinearGradient(20, 0, 545, 313)
-  grad.addColorStop(0, '#e6e1d1')
-  grad.addColorStop(0.62, '#d6d4c7')
-  grad.addColorStop(1, '#b1b4ae')
+  grad.addColorStop(0, face[0])
+  grad.addColorStop(0.62, face[1])
+  grad.addColorStop(1, face[2])
   rect(c, 0, 0, 580, 300, 4, grad)
   const pat = surface(128, 128, 1)
   let seed = 410
@@ -116,25 +122,26 @@ export function plate() {
   c.fillStyle = c.createPattern(pat.canvas, 'repeat') as CanvasPattern
   c.fillRect(0, 0, 2320, 1200)
   c.restore()
-  rect(c, 24, 12, 14, 14, 1.3, '#df5a27')
+  rect(c, 24, 12, 14, 14, 1.3, dark ? accent : '#df5a27')
   c.beginPath()
   c.moveTo(25, 19)
   c.bezierCurveTo(28, 19, 28, 15, 29, 15)
   c.bezierCurveTo(31, 15, 31, 23, 33, 23)
   c.bezierCurveTo(35, 23, 34, 19, 37, 19)
-  c.strokeStyle = '#fff5d6'
+  c.strokeStyle = dark ? '#1b2230' : '#fff5d6'
   c.lineWidth = 1.2
   c.stroke()
-  text(c, 'SpectraLab', 42, 19.3, 12, '#232624', 'left', 850)
-  rect(c, 114, 12.8, 42, 12.4, 1.4, '#313634')
+  text(c, 'SpectraLab', 42, 19.3, 12, ink, 'left', 850)
+  rect(c, 114, 12.8, 42, 12.4, 1.4, dark ? '#10181f' : '#313634')
   text(c, 'OS–8800', 135, 19.4, 7.5, '#eeeee1')
-  text(c, 'DUAL CHANNEL  •  DIGITAL OSCILLOSCOPE', 166, 19.6, 5.6, '#444943', 'left')
-  text(c, 'POWER', 507, 19.5, 5.5)
-  stroke(c, 15, 32, 565, 32, '#71766d', 0.7)
-  stroke(c, 15, 33, 565, 33, '#fbf6e3')
+  text(c, 'DUAL CHANNEL  •  DIGITAL OSCILLOSCOPE', 166, 19.6, 5.6, dark ? accent : '#373b36', 'left')
+  applySticker(c, sticker, 328, 17, 26)
+  print('POWER', 507, 19.5)
+  stroke(c, 15, 32, 565, 32, rule, 0.7)
+  stroke(c, 15, 33, 565, 33, dark ? '#080d15' : '#fbf6e3')
   for (const { x, y, w, h, id } of screens) {
     const main = id === 'scope'
-    rect(c, x - 39, 36, 78, 8, 1, '#303532')
+    rect(c, x - 39, 36, 78, 8, 1, dark ? '#101820' : '#303532')
     text(c, main ? 'OSCILLOSCOPE' : 'SPECTRUM', x, 40.4, 5.9, '#f1efe3')
     stroke(c, x - w / 2 - 2, 40, x - 42, 40)
     stroke(c, x + 42, 40, x + w / 2 + 2, 40)
@@ -146,31 +153,32 @@ export function plate() {
     rect(c, x - w / 2 - 5, y - h / 2 - 5, w + 10, h + 10, 6, '#1d211f')
     c.restore()
   }
-  rect(c, 463, 37, 99, 155, 3, '#414844')
-  rect(c, 464, 38, 97, 153, 2, '#c6c7bc')
-  rect(c, 464, 38, 97, 8, 1, '#393f3e')
+  const band = dark ? '#101820' : '#393f3e'
+  rect(c, 463, 37, 99, 155, 3, band)
+  rect(c, 464, 38, 97, 153, 2, face[1])
+  rect(c, 464, 38, 97, 8, 1, band)
   text(c, 'HORIZONTAL    /    VERTICAL', 512.5, 42, 5, '#f1eee1')
-  text(c, 'TIME / DIV', 487, 51.5)
-  text(c, 'UNITS / DIV', 538, 51.5)
-  rect(c, 464, 115, 97, 8, 1, '#393f3e')
+  print('TIME / DIV', 487, 51.5)
+  print('UNITS / DIV', 538, 51.5)
+  rect(c, 464, 115, 97, 8, 1, band)
   text(c, 'TRIGGER', 512, 119, 5.4, '#f1eee1')
-  text(c, 'LEVEL', 487, 129)
-  text(c, 'SOURCE', 538, 129)
-  text(c, 'MIX', 467, 212, 6)
-  text(c, 'MONITOR', 533, 212, 6)
-  text(c, 'AUDIO', 467, 253)
+  print('LEVEL', 487, 129)
+  print('SOURCE', 538, 129)
+  print('MIX', 467, 212, 6)
+  print('MONITOR', 533, 212, 6)
+  print('AUDIO', 467, 253)
   for (const x of [17, 430, 437, 562]) {
-    stroke(c, x, 201, x, 288, '#5d635d', 0.7)
+    stroke(c, x, 201, x, 288, rule, 0.7)
   }
   for (const [l, h] of [
     [17, 430],
     [437, 562],
   ]) {
-    stroke(c, l, 201, h, 201)
-    stroke(c, l, 288, h, 288)
+    stroke(c, l, 201, h, 201, rule)
+    stroke(c, l, 288, h, 288, rule)
   }
-  stroke(c, 17, 245, 430, 245)
-  stroke(c, 499, 201, 499, 288)
+  stroke(c, 17, 245, 430, 245, rule)
+  stroke(c, 499, 201, 499, 288, rule)
   for (const [x, label] of [
     [78, 'WAVEFORM'],
     [157, 'FREQUENCY'],
@@ -178,26 +186,26 @@ export function plate() {
     [319, 'PHASE'],
     [390, 'DC OFFSET'],
   ] as const) {
-    text(c, label, x, 207, 5.3)
-    text(c, label, x, 251, 5.3)
+    print(label, x, 207, 5.3)
+    print(label, x, 251, 5.3)
   }
-  for (const [i, ch] of ['a', 'b'].entries()) {
+  for (const i of [0, 1]) {
     const y = 225 + i * 44,
-      col = ch === 'a' ? colours.a : colours.b
+      col = dark ? (i ? '#ffbd62' : '#5be6cd') : i ? '#85500b' : '#19665f'
     rect(c, 17.3, y - 23.5, 5, 43.5, 0, col)
     text(c, 'CH', 34, y - 17, 5, col)
-    text(c, 'ON / OFF', 34, y + 14.5, 4.5)
-    for (const x of [107, 209, 281, 352]) stroke(c, x, y - 20, x, y + 16, '#66695a80', 0.45)
+    print('ON / OFF', 34, y + 14.5, 4.5)
+    for (const x of [107, 209, 281, 352]) stroke(c, x, y - 20, x, y + 16, `${rule}80`, 0.45)
     rect(c, 148, y - 8.5, 53, 17, 1.8, '#565951')
     rect(c, 148.6, y - 8, 51.8, 15.7, 1.2, '#101a17')
     for (const x of [264, 336, 407]) rect(c, x - 14.5, y - 6.5, 29, 13, 1.6, '#162020')
   }
-  text(c, '−', 515, 263, 7)
-  text(c, '+', 551, 263, 7)
+  print('−', 515, 263, 7)
+  print('+', 551, 263, 7)
   for (const k of knobs) {
     c.save()
     c.translate(k.x, k.y)
-    scale(c, k.r)
+    scale(c, k.r, ink, dark ? accent : '#ad3916')
     c.restore()
   }
   for (const b of buttons) {
@@ -210,9 +218,9 @@ export function plate() {
   }
   return c
 }
-export function readouts(c: C, v: View) {
+export function readouts(c: C, v: View, finish: Finish) {
   c.clearRect(0, 0, 580, 300)
-  if (!v.power) return
+  const ink = finish.dark ? '#f2f6fb' : colours.dark
   for (const [i, ch] of (['a', 'b'] as const).entries()) {
     const y = 225 + i * 44,
       col = i ? '#ffc259' : '#66f5cd'
@@ -243,11 +251,11 @@ export function readouts(c: C, v: View) {
     [487, 175, 'level'],
     [533, 273, 'volume'],
   ] as const) {
-    text(c, format(k, value(v.p, k, v.volume)), x, y, 6.4)
+    text(c, format(k, value(v.p, k, v.volume)), x, y, 6.4, ink)
   }
-  text(c, `${v.p.edge === 'Rising' ? '↑' : '↓'} ${v.p.mode.toUpperCase()}`, 538, 175, 5.3)
-  text(c, v.p.sampler ? `${v.p.sampler} Sa/s` : '48 kSa/s', 386, 19.8, 6)
-  text(c, v.run ? 'RUN' : 'HOLD', 456, 19.5, 6)
+  text(c, `${v.p.edge === 'Rising' ? '↑' : '↓'} ${v.p.mode.toUpperCase()}`, 538, 175, 5.3, ink)
+  text(c, v.p.sampler ? `${v.p.sampler} Sa/s` : '48 kSa/s', 386, 19.8, 6, ink)
+  text(c, v.run ? 'RUN' : 'HOLD', 456, 19.5, 6, ink)
 }
 export function buttonFace(c: C, id: string, v: View) {
   const source = id === 'a' || id === 'b'

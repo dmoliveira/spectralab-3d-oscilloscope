@@ -20,6 +20,7 @@ import { Displays, type View } from './displays'
 import type { Bench, Camera } from './scene/bench'
 import { AudioMonitor } from './audio/listen'
 import { Foley } from './audio/foley'
+import { finishesByName, readAppearance, type Appearance } from './appearance'
 import { all, remove, save, type Capture, type RecordEntry } from './io'
 
 export type Panel =
@@ -35,7 +36,8 @@ export type Panel =
 export type Section = 'A' | 'B' | 'Scope' | 'FFT' | 'Display'
 export class Lab {
   p = initial()
-  fx = { ...display }
+  look = readAppearance()
+  fx = { ...display, noise: this.look.noise }
   reduced = matchMedia('(prefers-reduced-motion: reduce)')
   power = true
   charge = 1
@@ -120,6 +122,7 @@ export class Lab {
     }
   }
   async init() {
+    this.applyPreferences()
     this.displays = new Displays(
       document.querySelector('#scope') as HTMLCanvasElement,
       document.querySelector('#spectrum') as HTMLCanvasElement,
@@ -240,6 +243,7 @@ export class Lab {
           },
           mark: (id, x) => this.place(id, x),
         },
+        this.look,
       )
       if (this.camera !== 'Bench view') this.bench.move(this.camera)
       if (new URLSearchParams(location.search).has('diagnostics')) {
@@ -279,6 +283,23 @@ export class Lab {
   paint() {
     this.draw()
     this.refresh()
+  }
+  applyPreferences() {
+    document.documentElement.style.setProperty('--orange', finishesByName[this.look.finish].accent)
+    this.foley.level(this.look.volume)
+    this.fx.noise = this.look.noise
+    this.bench?.customise(this.look)
+  }
+  customise(next: Partial<Appearance>) {
+    if (next.meter) this.intro = false
+    this.look = { ...this.look, ...next }
+    this.applyPreferences()
+    this.paint()
+    try {
+      localStorage.setItem('bench-1', JSON.stringify(this.look))
+    } catch {
+      this.notice('Preferences apply for this visit only.')
+    }
   }
   send(reset = false) {
     this.revision++

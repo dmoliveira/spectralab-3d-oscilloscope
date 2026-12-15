@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, normal, position, spec, value, type Key } from '../state'
 import type { Displays, View } from '../displays'
+import { finishesByName, type Appearance, type Finish, type Sticker } from '../appearance'
+import { applySticker } from '../stickers'
 import { buttonFace, buttons, knobs, plate, readouts, screens, surface, text } from './panel'
 
 export type Camera = 'Bench view' | 'Front' | 'Orbit' | 'Main CRT' | 'Spectrum' | 'Controls' | 'Rear'
@@ -123,7 +125,29 @@ function batchCase(root: T.Group, occluder: T.Mesh) {
     for (const geometry of parts) geometry.dispose()
   }
 }
-function housing(scene: T.Scene) {
+function rearPlate(sticker: Sticker) {
+  const c = surface(468, 260, 3)
+  c.save()
+  c.translate(159, 51)
+  c.fillStyle = '#29302e'
+  c.beginPath()
+  c.roundRect(0, 0, 150, 85, 3)
+  c.fill()
+  c.strokeStyle = '#b6b4a5'
+  c.lineWidth = 0.5
+  c.strokeRect(3, 3, 144, 79)
+  text(c, 'SpectraLab', 75, 16, 13, '#e4e1cf')
+  text(c, 'OS–8800   /   SERIES 01', 75, 31, 7, '#ddd9c3')
+  text(c, 'DUAL CHANNEL OSCILLOSCOPE', 75, 44, 5.5, '#ddd9c3')
+  text(c, 'S/N   SL–0001–AU', 75, 54, 5, '#ddd9c3')
+  c.font = 'italic 10px Georgia, serif'
+  c.fillStyle = '#d2c9b3'
+  c.fillText('by Diego Marinho', 75, 69)
+  c.restore()
+  applySticker(c, sticker, 414, 226, 62)
+  return c.canvas
+}
+function housing(scene: T.Scene, sticker: Sticker) {
   const obj = new T.Group()
   scene.add(obj)
   const body = box(obj, 0, 0, -3, 586, 306, 354, 10, enamel)
@@ -167,20 +191,13 @@ function housing(scene: T.Scene) {
   back.rotation.y = Math.PI
   box(back, 0, 0, 181, 560, 278, 6, 5, steel)
   for (let i = 0; i < 18; i++) for (const x of [-166, 166]) box(back, x, 89 - i * 9, 184, 146, 4, 2, 1, rubber)
-  const c = surface(137, 65)
-  c.fillStyle = '#343936'
-  c.fillRect(0, 0, 137, 65)
-  text(c, 'SpectraLab', 68.5, 15, 13, '#ddd9c3')
-  text(c, 'OS–8800   /   SERIES 01', 68.5, 31, 7, '#ddd9c3')
-  text(c, 'DUAL CHANNEL OSCILLOSCOPE', 68.5, 45, 5.5, '#ddd9c3')
-  text(c, 'S/N   SL–0001–AU', 68.5, 55, 5, '#ddd9c3')
-  decal(back, 290, 111, 5, 137, 65, c.canvas)
+  const label = decal(back, 290, 150, 5, 468, 260, rearPlate(sticker), false, true)
   box(back, 0, -55, 189, 62, 41, 12, 4, black)
   box(back, 0, -55, 196, 48, 31, 6, 4, rubber)
   for (const x of [-14, 0, 14]) box(back, x, x === 0 ? -49 : -61, 200, 3, 8, 5, 0.5, steel)
   for (const x of [-262, 262]) for (const y of [-119, 119]) screw(back, x, y, 185)
   batchCase(obj, body)
-  return body
+  return { body, label }
 }
 function knob(scene: T.Scene, k: (typeof knobs)[number]) {
   const { x, y, r, key } = k
@@ -224,8 +241,11 @@ export class Bench {
   faces: { id: string; c: CanvasRenderingContext2D; face: ReturnType<typeof decal>; obj: T.Mesh }[] = []
   maps: T.Texture[] = []
   read = surface(580, 300, 3)
-  readMap: T.Texture
+  panel: T.MeshBasicMaterial
+  frontMap: T.Texture
+  rearMap: T.Texture
   led = solid('#67ff9b')
+  off = new T.Color('#303735')
   state!: View
   mode: Camera = 'Bench view'
   yaw = 0.251
@@ -248,6 +268,7 @@ export class Bench {
     public canvas: HTMLCanvasElement,
     public displays: Displays,
     public actions: Actions,
+    public look: Appearance,
   ) {
     this.renderer = new T.WebGLRenderer({
       canvas,
@@ -263,11 +284,14 @@ export class Bench {
     rim.position.set(680, 350, -520)
     scene.add(rim)
     scene.add(new T.HemisphereLight('#f9faff', '#bca586', 1.18))
-    const occluder = housing(scene)
-    this.parts.push(occluder)
-    decal(scene, 290, 150, 0, 580, 300, plate().canvas)
-    this.readMap = decal(scene, 290, 150, 0.3, 580, 300, this.read.canvas, false, true).material
+    const { body, label } = housing(scene, look.rear)
+    this.parts.push(body)
+    this.rearMap = label.material.map as T.Texture
+    const finish = finishesByName[look.finish]
+    this.finishCase(finish)
+    this.frontMap = decal(scene, 290, 150, 0, 580, 300, plate(finish, look.front).canvas).material
       .map as T.Texture
+    this.panel = decal(scene, 290, 150, 0.3, 580, 300, this.read.canvas, false, true).material
     disc(scene, 144, 130.6, 181, 3.6, 1.8, rubber)
     disc(scene, 144, 130.6, 182, 2.5, 2, this.led, 2.1)
     for (const { x, y, w, h, id } of screens) {
@@ -316,6 +340,25 @@ export class Bench {
     this.resize()
     this.interaction()
   }
+  finishCase(finish: Finish) {
+    enamel.color.set(finish.shell)
+    silver.color.set(finish.trim)
+    ivory.color.set(finish.keys)
+  }
+  customise(look: Appearance) {
+    const finish = finishesByName[look.finish]
+    if (look.finish !== this.look.finish || look.front !== this.look.front) {
+      this.finishCase(finish)
+      this.frontMap.image = plate(finish, look.front).canvas
+      this.frontMap.needsUpdate = true
+      this.previous = ''
+    }
+    if (look.rear !== this.look.rear) {
+      this.rearMap.image = rearPlate(look.rear)
+      this.rearMap.needsUpdate = true
+    }
+    this.look = look
+  }
   resize() {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight
@@ -350,9 +393,10 @@ export class Bench {
         pivot.rotation.z = (0.5 - position(k.key, value(v.p, k.key, v.volume))) * Math.PI * 1.5
         light.visible = v.highlight === k.key
       }
-      readouts(this.read, v)
-      this.readMap.needsUpdate = true
-      this.led.color.set(!v.power ? '#394038' : v.run ? '#57ff83' : '#ffac50')
+      if (v.power && this.panel.map) {
+        readouts(this.read, v, finishesByName[this.look.finish])
+        this.panel.map.needsUpdate = true
+      }
       for (const f of this.faces) {
         buttonFace(f.c, f.id, v)
         if (f.face.material.map) f.face.material.map.needsUpdate = true
@@ -363,6 +407,8 @@ export class Bench {
         }
       }
     }
+    this.panel.opacity = v.charge
+    this.led.color.set(v.run || !v.power ? '#57ff83' : '#ffac50').lerp(this.off, 1 - v.charge ** 2)
     for (const m of this.maps) m.needsUpdate = true
     this.render()
   }
