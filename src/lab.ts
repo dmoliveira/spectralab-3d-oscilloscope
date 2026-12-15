@@ -12,6 +12,7 @@ import {
   schema,
   shapes,
   spec,
+  time,
   value,
   type Key,
   type Patch,
@@ -26,6 +27,8 @@ import { finishesByName, isPortrait, readAppearance, type Appearance } from './a
 import { loadPortraits } from './stickers'
 import { shortcut } from './commands'
 import type { Part } from './parts'
+import { autoSet, fitUpper, frequencyAt, outside, spectrumBand, zoomBand } from './ranges'
+import { snapped, type Snap } from './cursors'
 import { all, remove, save, type Capture, type RecordEntry } from './io'
 
 export type Panel =
@@ -76,7 +79,7 @@ export class Lab {
   selected?: Key
   hover?: { id: Part; x: number; y: number; anchor?: HTMLElement }
   part?: Part
-  beforeLearn?: { panel?: Panel; intro: boolean; selected?: Key; help?: Part }
+  beforeLearn?: { panel?: Panel; intro: boolean; selected?: Key; help?: Part; layout: Lab['layout'] }
   id = -1
   hints = 0
   prediction = ''
@@ -89,8 +92,11 @@ export class Lab {
   marks = [0, 0]
   levels = [-0.2, 0.2]
   amplitude = false
+  snap: Snap = 'Free'
   brush?: [number, number]
   draggingMark?: number
+  private pointBeforeClick?: () => void
+  private undoClick?: () => void
   nextMark = 0
   notes = ''
   name = ''
@@ -244,6 +250,7 @@ export class Lab {
       if (/\/(customise|stickers)\.html$/.test(location.pathname)) this.open('Customise')
       if (location.pathname.endsWith('/maths.html')) this.open('Visual maths')
       if (location.pathname.endsWith('/learn.html')) this.open('Learn')
+      if (location.pathname.endsWith('/analysis.html')) this.arrange('Analysis')
     }
     window.addEventListener('hashchange', () => this.link())
     window.addEventListener('keydown', (e) => this.keys(e))
@@ -259,6 +266,14 @@ export class Lab {
       if (document.hidden) this.silence()
     })
     const canvas = document.querySelector('#bench') as HTMLCanvasElement
+    // A browser dispatches two clicks before dblclick. Restore the original
+    // cursor positions when those clicks were actually a request to expand.
+    for (const target of [canvas, this.displays.scope, this.displays.spectrum]) {
+      target.addEventListener('click', (e) => {
+        if (e.detail === 1) this.undoClick = this.pointBeforeClick
+        this.pointBeforeClick = undefined
+      })
+    }
     try {
       if (!canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' }))
         throw Error()
@@ -275,6 +290,7 @@ export class Lab {
         {
           button: (id) => this.button(id),
           camera: (c) => this.move(c),
+          expand: (id) => this.expand(id),
           manual: () => {
             this.preview()
             if (!this.customCamera || this.cameraMenu) {
@@ -295,7 +311,8 @@ export class Lab {
           },
           hover: (id, x, y) => this.preview(id, x, y),
           explain: (id) => this.describe(id),
-          mark: (id, x) => this.place(id, x),
+          point: (id, x, y, stage) => this.point(id, x, y, stage),
+          nudge: (key, delta) => this.nudge(key, delta),
         },
         this.look,
       )
@@ -436,7 +453,14 @@ export class Lab {
   }
   open(panel?: Panel, help?: Part) {
     if (panel === 'Learn' && this.panel !== 'Learn') {
-      this.beforeLearn = { panel: this.panel, intro: this.intro, selected: this.selected, help }
+      this.beforeLearn = {
+        panel: this.panel,
+        intro: this.intro,
+        selected: this.selected,
+        help,
+        layout: this.layout,
+      }
+      this.layout = 'Bench'
       this.part = help ?? this.hover?.id
     } else if (panel !== 'Learn') {
       this.part = undefined
@@ -457,6 +481,7 @@ export class Lab {
   closePanel() {
     const previous = this.beforeLearn
     if (previous) {
+      this.layout = previous.layout
       this.intro = previous.intro
       this.selected = previous.selected
       const id = previous.help ? `explain-${previous.help}` : 'learn'
@@ -476,19 +501,88 @@ export class Lab {
   }
   move(camera: Camera) {
     this.preview()
+    this.layout = 'Bench'
     this.camera = camera
     this.customCamera = false
     this.cameraMenu = false
     this.bench?.move(camera)
     this.refresh()
   }
+  arrange(layout: typeof this.layout, screen: Screen = 'split') {
+    if (this.panel === 'Learn') this.closePanel()
+    this.preview()
+    this.cameraMenu = false
+    const switching = this.layout !== layout
+    this.layout = layout
+    this.screen = screen
+    if (switching && layout === 'Mathematics') this.open('Visual maths')
+    else if (switching && layout === 'Learning') this.open(this.lab ? 'Experiment' : 'Guided labs')
+    else this.paint()
+  }
+  expand(id: 'scope' | 'spectrum') {
+    this.undoClick?.()
+    this.undoClick = undefined
+    this.arrange(this.expanded ? this.layout : 'Analysis', this.expanded && this.screen === id ? 'split' : id)
+  }
+  fit() {
+    if (!this.current) return
+    const fitted = autoSet(this.p, this.current, this.locks)
+    this.change(fitted)
+    this.notice(
+      `Auto Set · ${time(fitted.time)}/div · ${fitted.gain} u/div · centre ${fitted.pan} u · ${fitted.trigger.toUpperCase()} trigger · ${fitted.sampler || fitted.size} samples · ${fitted.bandMode === 'Locked' ? 'range locked' : 'range fitted'}`,
+    )
+  }
+  setBand(lower: number, span: number) {
+    this.change({ ...this.p, lower, span, bandMode: this.p.bandMode === 'Locked' ? 'Locked' : 'Manual' })
+  }
+  zoom(factor: number, shift = 0) {
+    if (!this.current) return
+    const { lower, span } = zoomBand(this.p, this.current, factor, shift)
+    this.setBand(lower, span)
+  }
+  selectBin(index: number) {
+    const r = this.current
+    if (!r) return
+    this.bin = clamp(Math.round(index), 0, r.fft.bins.length - 1)
+    const f = this.bin * r.fft.df
+    if (outside(spectrumBand(this.p, r), f)) {
+      this.change({
+        ...this.p,
+        lower: 0,
+        span: fitUpper(f, r.fs / 2),
+        log: this.p.log && f > 0,
+        bandMode: this.p.bandMode === 'Locked' ? 'Locked' : 'Manual',
+      })
+    } else this.paint()
+  }
+  // Range, plot and scale changes are presentation-only. Keep the captured
+  // record, sample index and worker clock, including while paused.
+  replace(p: Patch) {
+    const previous = this.p
+    const displayOnly = (Object.keys(p) as (keyof Patch)[]).every(
+      (key) =>
+        previous[key] === p[key] ||
+        ['plot', 'span', 'lower', 'bandMode', 'gain', 'pan', 'log', 'scale'].includes(key),
+    )
+    this.p = p
+    if (displayOnly) {
+      if (this.id === 6 && previous.plot !== p.plot) {
+        this.passed = false
+        this.evaluate()
+      }
+      this.displays.changeView(previous, p)
+      this.paint()
+    } else {
+      this.bin = undefined
+      this.send()
+    }
+  }
   change(p: Patch) {
     if (JSON.stringify(this.p) === JSON.stringify(p)) return
     if (this.p.sampler !== p.sampler) this.silence()
     if (this.p.plot !== p.plot) this.resetProjection()
     if (!this.start) this.record(this.p)
-    this.p = p
-    this.send()
+    this.replace(p)
     if (!this.start) this.persist()
   }
   record(p: Patch) {
@@ -502,10 +596,9 @@ export class Lab {
   end(cancel = false) {
     const original = this.start
     this.start = undefined
-    if (original && this.p !== original) {
+    if (original && JSON.stringify(this.p) !== JSON.stringify(original)) {
       if (cancel) {
-        this.p = original
-        this.send()
+        this.replace(original)
       } else {
         this.record(original)
         this.persist()
@@ -519,8 +612,7 @@ export class Lab {
       ;(redo ? this.history : this.future).push(this.p)
       if (this.p.sampler !== p.sampler) this.silence()
       if (this.p.plot !== p.plot) this.resetProjection()
-      this.p = p
-      this.send()
+      this.replace(p)
       this.persist()
     }
   }
@@ -557,11 +649,84 @@ export class Lab {
     } else return
     this.nextMark = 1 - this.nextMark
   }
+  point(id: string, u: number, v: number, stage: 'start' | 'move' | 'end' | 'cancel') {
+    const r = this.current
+    if (stage === 'end' || stage === 'cancel') {
+      const brush = this.brush
+      this.brush = undefined
+      if (stage === 'end' && this.draggingMark !== undefined) this.nextMark = 1 - this.draggingMark
+      this.draggingMark = undefined
+      if (brush && r && stage === 'end') {
+        const band = spectrumBand(this.p, r)
+        const [lo, hi] = brush.map((x) => frequencyAt(band, x)).sort((a, b) => a - b)
+        if (hi - lo >= Math.max(1, 2 * r.fft.df)) this.setBand(round(lo), round(hi))
+        else this.selectBin(lo / r.fft.df)
+      } else if (brush) this.paint()
+      return false
+    }
+    if (!r || this.panel === 'Learn' || !this.power) return false
+    if (stage === 'start') {
+      const { nextMark, bin, angle, speed, passed, verified, revision } = this
+      const marks = this.marks.slice(),
+        levels = this.levels.slice()
+      this.pointBeforeClick = () => {
+        if (revision !== this.revision) return
+        Object.assign(this, { nextMark, bin, angle, marks, levels, passed, verified })
+        if (speed !== this.speed) this.animate(speed)
+      }
+    }
+    const x = clamp(
+      (u * (id === 'scope' ? 268 : 150) - (id === 'scope' ? 9 : 20)) / (id === 'scope' ? 250 : 122),
+      0,
+      1,
+    )
+    const y = clamp((v * 134 - 16) / 100, 0, 1)
+    if (id === 'scope' && this.p.plot === 'Unit circle') {
+      this.animate(0)
+      const theta =
+        x * 250 >= 110
+          ? clamp((x * 250 - 110) / 136, 0, 1) * 360
+          : (Math.atan2(50 - y * 100, x * 250 - 54) * 180) / Math.PI
+      this.angle = (theta - this.p.a.phase + 360) % 360
+      this.paint()
+      return true
+    }
+    const mode = this.view.markMode
+    if (id === 'spectrum' && mode !== 'bins' && (this.expanded || this.panel === 'Inspect')) {
+      if (stage === 'start') this.brush = [x, x]
+      else if (this.brush) this.brush[1] = x
+      this.paint()
+      return true
+    }
+    if (mode === 'off' || (mode === 'bins' ? id !== 'spectrum' : id !== 'scope' || this.p.plot !== 'Scope'))
+      return false
+    const span = 10 * this.p.time
+    const band = spectrumBand(this.p, r)
+    const val =
+      mode === 'bins'
+        ? round(frequencyAt(band, x), 1)
+        : mode === 'amplitude'
+          ? round(this.p.pan + (0.5 - y) * 8 * this.p.gain, 5)
+          : snapped(x * span, span, r, this.snap)
+    if (stage === 'start') {
+      const scale = mode === 'bins' ? band.hi - band.lo : mode === 'amplitude' ? 8 * this.p.gain : span
+      const [a, b] = this.view.marks.map((t) => Math.abs(t - val))
+      this.draggingMark = a !== b && Math.min(a, b) < 0.035 * scale ? (a < b ? 0 : 1) : this.nextMark
+    }
+    if (this.draggingMark === undefined) return false
+    if (mode === 'amplitude') {
+      this.levels[this.draggingMark] = val
+      this.paint()
+    } else this.setMark(this.draggingMark, val)
+    return true
+  }
   setMark(index: number, n: number) {
     this.marks[index] = n
-    this.passed = false
-    this.verified = false
-    this.evaluate()
+    if (this.id === 0 || this.id === 7 || this.id === 9) {
+      this.passed = false
+      this.verified = false
+      this.evaluate()
+    }
     this.paint()
   }
   button(id: string) {
@@ -676,7 +841,8 @@ export class Lab {
     this.beforeLearn = undefined
     this.part = undefined
     this.panel = this.lab ? 'Experiment' : undefined
-    this.move('Bench view')
+    if (this.layout === 'Learning' && this.lab) this.screen = 'split'
+    else this.move('Bench view')
     this.tab = id === 7 ? 'Spectrum' : 'Scope'
     this.resetProjection()
     this.running(true)
@@ -690,6 +856,16 @@ export class Lab {
   }
   lesson(id: number) {
     this.load(preset(id), id)
+  }
+  leaveLab() {
+    // Hidden tones and alias prediction use the time-cursor slots for Hz.
+    if (this.id === 7 || this.id === 9) this.marks = [0, 0]
+    this.id = -1
+    this.passed = false
+    this.verified = false
+    if (this.panel === 'Experiment') this.open()
+    else this.paint()
+    this.persist()
   }
   beats() {
     this.mathsOrigin = undefined
@@ -815,7 +991,10 @@ export class Lab {
         this.cameraMenu = false
         this.refresh()
       } else if (this.panel === 'Learn') this.closePanel()
-      else if (this.customCamera || this.camera !== 'Bench view') this.move('Bench view')
+      else if (this.expanded) {
+        if (this.panel) this.closePanel()
+        else this.arrange('Bench')
+      } else if (this.customCamera || this.camera !== 'Bench view') this.move('Bench view')
       else this.open()
       return
     }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { clamp, normal, position, spec, value, type Key } from '../state'
+import { clamp, dialTravel, normal, position, spec, value, type Key } from '../state'
 import type { Displays, View } from '../displays'
 import { finishesByName, type Appearance, type Finish, type Sticker } from '../appearance'
 import { applySticker } from '../stickers'
@@ -17,7 +17,9 @@ export type Actions = {
   focus: (key: Key) => void
   camera: (camera: Camera) => void
   manual: () => void
-  mark: (screen: string, x: number) => void
+  expand: (id: 'scope' | 'spectrum') => void
+  point: (id: string, x: number, y: number, stage: 'start' | 'move' | 'end' | 'cancel') => boolean
+  nudge: (key: Key, delta: number) => void
 }
 const front = 180
 // The switch bodies and their labels are scene children, not children of the faceplate.
@@ -522,7 +524,7 @@ export class Bench {
       angle: this.dials.find((d) => d.k.key === id)?.pivot.rotation.z,
     }
   }
-  pick(e: PointerEvent | MouseEvent) {
+  pick(e: PointerEvent | MouseEvent, labels = this.state.learning) {
     const rect = this.canvas.getBoundingClientRect()
     this.ray.setFromCamera(
       new T.Vector2(((e.clientX - rect.x) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.y) / rect.height) * 2),
@@ -530,13 +532,14 @@ export class Bench {
     )
     const hit = this.ray.intersectObjects(this.parts, false)[0]
     const name = hit?.object.name
-    if (this.state.learning && name === 'faceplate' && hit.uv) {
-      return { id: partAt(hit.uv.x * 580, (1 - hit.uv.y) * 300), u: hit.uv.x }
+    if (labels && name === 'faceplate' && hit.uv) {
+      return { id: partAt(hit.uv.x * 580, (1 - hit.uv.y) * 300), u: hit.uv.x, v: 1 - hit.uv.y }
     }
-    return { id: name && isPart(name) ? name : undefined, u: hit?.uv?.x ?? 0 }
+    return { id: name && isPart(name) ? name : undefined, u: hit?.uv?.x ?? 0, v: 1 - (hit?.uv?.y ?? 0) }
   }
   interaction() {
     const { canvas, actions } = this
+    let focusTimer = 0
     let drag:
       | {
           pointer: number
@@ -546,16 +549,19 @@ export class Bench {
           id?: Part
           key?: Knob
           learning: boolean
+          tracing: boolean
           u: number
           shift: boolean
+          centre?: { x: number; y: number }
           moved: boolean
           orig: number
         }
       | undefined
     canvas.onpointerdown = (e) => {
       if (drag || e.button !== 0) return
+      clearTimeout(focusTimer)
       ++this.motion
-      const { id } = this.pick(e),
+      const { id, u, v } = this.pick(e),
         learning = this.state.learning,
         key = !learning && id && isKnob(id) ? id : undefined
       const orig = key ? value(this.state.p, key, this.state.volume) : 0
@@ -567,8 +573,10 @@ export class Bench {
         id,
         key,
         learning,
+        tracing: !learning && (id === 'scope' || id === 'spectrum') && actions.point(id, u, v, 'start'),
         u: key ? position(key, orig) : 0,
         shift: e.shiftKey,
+        centre: key && this.state.rotary ? this.project(key) : undefined,
         moved: false,
         orig,
       }
@@ -592,14 +600,35 @@ export class Bench {
       if (!d.moved && Math.hypot(dx, dy) < (d.learning ? 7 : 2)) return
       d.moved = true
       if (d.key) {
-        if (d.shift !== e.shiftKey) {
-          d.u += (d.startY - d.y) / (d.shift ? 1800 : 180)
+        const key = d.key
+        const travel = (fine: boolean) => dialTravel(key, this.state.sensitivity, fine)
+        if (d.centre) {
+          const x = d.x - d.centre.x,
+            y = d.y - d.centre.y
+          // atan2(cross,dot) gives the signed short arc across the ±π seam.
+          if (Math.hypot(x, y) > 3 && Math.hypot(x + dx, y + dy) > 3) {
+            const turn = Math.atan2(x * dy - y * dx, x * (x + dx) + y * (y + dy))
+            d.u += ((turn / (Math.PI * 1.5)) * dialTravel(key, 'Normal', false)) / travel(e.shiftKey)
+          }
+        } else if (d.shift !== e.shiftKey) {
+          d.u += (d.startY - d.y) / travel(d.shift)
           d.startY = d.y
           d.shift = e.shiftKey
         }
-        const n = normal(d.key, d.u + (d.startY - e.clientY) / (d.shift ? 1800 : 180))
+        const fraction = d.centre ? d.u : d.u + (d.startY - e.clientY) / travel(d.shift)
+        const snap = d.key.endsWith('.hz') ? this.state.snapHz : 0
+        const raw = normal(d.key, fraction)
+        const n =
+          Math.abs(fraction - position(d.key, d.orig)) < 1e-10
+            ? d.orig
+            : snap
+              ? Math.round(raw / snap) * snap
+              : raw
         actions.dial(d.key, n, 'drag')
         actions.hover(d.key, e.clientX, e.clientY)
+      } else if (d.tracing && d.id) {
+        const hit = this.pick(e)
+        if (hit.id === d.id) actions.point(d.id, hit.u, hit.v, 'move')
       } else {
         this.quality(true)
         this.orbit(-dx * 0.007, dy * 0.006)
@@ -616,11 +645,19 @@ export class Bench {
       this.quality(false)
       if (d.key) {
         actions.dial(d.key, d.orig, 'end')
-        if (!d.moved && !this.state.learning) actions.focus(d.key)
+        if (!d.moved && !this.state.learning) {
+          // Opening the drawer moves the instrument. Give a double click
+          // time to reset the same knob before the layout changes.
+          const key = d.key
+          focusTimer = window.setTimeout(() => {
+            if (!this.state.learning && canvas.clientWidth) actions.focus(key)
+          }, 250)
+        }
+      } else if (d.tracing && d.id) {
+        actions.point(d.id, 0, 0, 'end')
       } else if (!d.moved && d.id && d.learning === this.state.learning) {
         if (d.learning) actions.explain(d.id)
-        else if (['scope', 'spectrum'].includes(d.id)) actions.mark(d.id, this.pick(e).u)
-        else actions.button(d.id)
+        else if (d.id !== 'scope' && d.id !== 'spectrum') actions.button(d.id)
       }
       canvas.releasePointerCapture(e.pointerId)
       actions.hover(undefined, 0, 0)
@@ -632,6 +669,7 @@ export class Bench {
       if (d.id && !d.learning) this.press(d.id, false)
       this.quality(false)
       if (d.key) actions.dial(d.key, d.orig, 'cancel')
+      if (d.tracing && d.id) actions.point(d.id, 0, 0, 'cancel')
       if (canvas.hasPointerCapture(d.pointer)) canvas.releasePointerCapture(d.pointer)
       actions.hover(undefined, 0, 0)
     }
@@ -644,10 +682,15 @@ export class Bench {
       if (!drag) actions.hover(undefined, 0, 0)
     }
     canvas.ondblclick = (e) => {
+      clearTimeout(focusTimer)
       if (this.state.learning) return
       const { id } = this.pick(e)
-      if (id === 'scope' || id === 'spectrum') actions.camera(id === 'scope' ? 'Main CRT' : 'Spectrum')
-      if (!id) actions.camera('Bench view')
+      if (id === 'scope' || id === 'spectrum') actions.expand(id)
+      if (!id) {
+        const printed = this.pick(e, true).id
+        if (printed && isKnob(printed)) actions.focus(printed)
+        else actions.camera('Bench view')
+      }
       if (id && isKnob(id)) {
         actions.dial(id, spec(id).initial, 'start')
         actions.dial(id, spec(id).initial, 'drag')
@@ -656,6 +699,12 @@ export class Bench {
     }
     canvas.onwheel = (e) => {
       e.preventDefault()
+      const { id } = this.pick(e)
+      if (!drag && !this.state.learning && id && isKnob(id)) {
+        actions.nudge(id, -Math.sign(e.deltaY) * (e.shiftKey && id.endsWith('.hz') ? 0.1 : 1))
+        actions.hover(id, e.clientX, e.clientY)
+        return
+      }
       this.magnify(Math.exp(clamp(-e.deltaY * 0.001, -0.17, 0.17)))
     }
   }
