@@ -1,0 +1,178 @@
+[data-room="Workshop"] {
+  background-image: url("/bench.webp");
+}
+[data-room="Night shift"] {
+  background-image: url("/night.webp");
+}
+[data-room="Daylight"] {
+  background-image: url("/daylight.webp");
+}
+[data-room="Blueprint"] {
+  background-image:
+    radial-gradient(ellipse at 54% 38%, transparent 32%, #00162bb5 100%),
+    linear-gradient(90deg, #9eebff33 1px, transparent 1px), linear-gradient(#9eebff33 1px, transparent 1px),
+    linear-gradient(90deg, #9eebff15 1px, transparent 1px), linear-gradient(#9eebff15 1px, transparent 1px),
+    linear-gradient(165deg, #164d77, #092b50);
+  background-size:
+    100% 100%,
+    100px 100px,
+    100px 100px,
+    20px 20px,
+    20px 20px,
+    100% 100%;
+  background-repeat: repeat;
+}
+[data-room="Graphite"] {
+  background-image: radial-gradient(ellipse at 50% 35%, #50565b, #191e23 58%, #080a0d);
+}
+[data-room="Aurora"] {
+  background-image:
+    radial-gradient(ellipse at 80% 54%, #4ee3c259, transparent 55%),
+    radial-gradient(ellipse at 16% 32%, #c273ed6b, transparent 56%),
+    linear-gradient(170deg, #15132f 12%, #393564 42%, #172539 70%, #0c101f);
+}
+.workspace[data-room="Daylight"]::before {
+  background: linear-gradient(#25252b4d, transparent 25%, transparent 72%, #1e120ad9);
+}
+.workspace[data-room="Daylight"] footer,
+.workspace[data-room="Daylight"] footer div {
+  color: white;
+}
+.bar .openControls:hover,
+.bottom .back:hover {
+  background: #34383b;
+}
+.workspace[data-room="Blueprint"] .shadow {
+  opacity: 0.55;
+}
+.right button[aria-pressed="true"],
+.menu button[aria-pressed="true"] {
+  color: var(--orange);
+}
+.swatches,
+.badges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.badges {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.swatches button,
+.badges button {
+  position: relative;
+  padding: 6px;
+  gap: 5px;
+  flex-direction: column;
+  font-size: 12px;
+}
+.swatches button[aria-pressed="true"],
+.badges button[aria-pressed="true"] {
+  border-color: var(--orange);
+}
+.swatches .miniature,
+.swatches span {
+  width: 100%;
+  height: 39px;
+  stroke-width: 1;
+  border-radius: 4px;
+}
+.swatches span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+.swatches [data-room="Blueprint"] {
+  background-size:
+    100% 100%,
+    26px 26px,
+    26px 26px,
+    6px 6px,
+    6px 6px,
+    100% 100%;
+}
+.swatches span svg {
+  background: #142023ce;
+  color: white;
+  border-radius: 50%;
+  padding: 2px;
+}
+.badges canvas {
+  width: min(100%, 38px);
+  transform: rotate(-8deg);
+}
+.badges button:hover canvas {
+  transform: rotate(2deg) scale(1.08);
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.menu,
+.commands[open],
+.welcome {
+  animation: lift 0.16s ease-out;
+}
+aside {
+  animation: reveal 0.19s ease-out;
+}
+.badges canvas,
+.group button,
+.openControls,
+.primary {
+  transition:
+    transform 0.14s ease,
+    background-color 0.16s;
+}
+.group button:active,
+.openControls:active,
+.primary:active {
+  transform: scale(0.96);
+}
+@media (max-width: 760px) {
+  .styling:not(.fallback) .stage {
+    display: block;
+    flex: 1;
+    margin: 46px auto 10px;
+  }
+  .styling:not(.fallback) .flat {
+    display: none;
+  }
+  .styling:not(.fallback) .workspace {
+    background-size: cover;
+  }
+  .styling .workspace[data-room="Blueprint"] {
+    background-size:
+      100% 100%,
+      70px 70px,
+      70px 70px,
+      14px 14px,
+      14px 14px,
+      100% 100%;
+  }
+}
+@media (max-width: 370px) {
+  nav,
+  .right {
+    gap: 0;
+  }
+  nav button,
+  .right button,
+  .right .audio {
+    min-width: 30px;
+  }
+  .brand {
+    font-size: 14px;
+  }
+}

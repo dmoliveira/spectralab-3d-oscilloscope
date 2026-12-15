@@ -33,6 +33,7 @@ export type Panel =
   | 'Share'
   | 'Visual maths'
   | 'Shortcuts'
+  | 'Customise'
 export type Section = 'A' | 'B' | 'Scope' | 'FFT' | 'Display'
 export class Lab {
   p = initial()
@@ -301,6 +302,20 @@ export class Lab {
       this.notice('Preferences apply for this visit only.')
     }
   }
+  async toggleSounds() {
+    if (this.foley.enabled) this.foley.disable()
+    else {
+      try {
+        await this.foley.enable()
+        this.foley.play('button')
+      } catch {
+        this.notice('Mechanical sounds unavailable.')
+        return
+      }
+    }
+    if (this.panel === 'Customise') this.refresh()
+    else this.notice(this.foley.enabled ? 'Mechanical sounds on' : 'Mechanical sounds off')
+  }
   send(reset = false) {
     this.revision++
     this.passed = false
@@ -361,6 +376,9 @@ export class Lab {
       this.tab = 'Scope'
     }
     this.paint()
+  }
+  toggle(panel: Panel) {
+    this.open(this.panel === panel ? undefined : panel)
   }
   move(camera: Camera) {
     this.camera = camera

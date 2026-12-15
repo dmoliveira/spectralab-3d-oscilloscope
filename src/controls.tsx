@@ -435,7 +435,11 @@ export function Controls() {
           <button data-cue onClick={() => m.button('power')}>
             {m.power ? 'Standby' : 'Power on'}
           </button>
+          <button onClick={() => m.open('Customise')}>Skins, backgrounds &amp; sounds</button>
           <Toggle name="Clean precision mode" on={fx.clean} set={(clean) => effect({ clean })} />
+          {!fx.clean && (
+            <Range name="CRT grain" n={fx.noise} step={0.01} set={(noise) => m.customise({ noise })} />
+          )}
           <Toggle name="Grid" on={fx.grid} set={(grid) => effect({ grid })} />
           <Range
             name="Intensity"
@@ -446,7 +450,14 @@ export function Controls() {
           />
           <Range name="Focus" n={fx.focus} min={0.2} max={2} set={(focus) => effect({ focus })} />
           <Range name="Persistence" n={fx.persistence} set={(persistence) => effect({ persistence })} />
-          <button onClick={() => effect(display)}>Reset display</button>
+          <button
+            onClick={() => {
+              m.fx = { ...display }
+              m.customise({ noise: display.noise })
+            }}
+          >
+            Reset display
+          </button>
         </>
       )}
       <div class="row wrap">

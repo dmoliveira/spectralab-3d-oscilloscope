@@ -14,6 +14,7 @@ import {
   Minus,
   Mouse,
   NotebookPen,
+  Palette,
   Pause,
   Play,
   Plus,
@@ -32,6 +33,7 @@ import { Tabs } from './controls'
 import { format, spec, value } from './state'
 import '@fontsource/ibm-plex-mono/latin-600.css'
 import './style.css'
+import './bench.css'
 
 const toggle = (p: Panel) => m.open(m.panel === p ? undefined : p)
 function Header() {
@@ -65,6 +67,15 @@ function Header() {
         </button>
       </nav>
       <div class="right">
+        <button
+          title="Customise the bench · T"
+          aria-label="Customise"
+          aria-pressed={m.panel === 'Customise'}
+          onClick={() => m.toggle('Customise')}
+        >
+          <Palette />
+          <span>Customise</span>
+        </button>
         <button title="Guide" aria-label="Guide" onClick={() => toggle('Guide')}>
           <CircleHelp />
           <span>Guide</span>
@@ -212,8 +223,10 @@ function App() {
   return (
     <>
       <Header />
-      <main class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''}`}>
-        <div class="workspace">
+      <main
+        class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''} ${m.panel === 'Customise' ? 'styling' : ''}`}
+      >
+        <div class="workspace" data-room={m.look.room}>
           <Bar />
           <div class="stage">
             <div class="shadow" />

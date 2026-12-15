@@ -183,7 +183,7 @@ main {
   display: flex;
   flex-direction: column;
   isolation: isolate;
-  background: #2d2620 url("/bench.webp") center / 100% 100% no-repeat;
+  background: #2d2620 center / 100% 100% no-repeat;
 }
 .workspace:before {
   content: "";
@@ -348,8 +348,8 @@ em {
   width: 43px;
   display: grid;
   place-items: center;
-  background: #fa85471a;
-  border: 1px solid #fd935433;
+  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--orange) 25%, transparent);
   border-radius: 11px;
   color: var(--orange);
 }
@@ -388,13 +388,13 @@ h1 {
 .primary,
 aside button.primary {
   background: var(--orange);
-  color: #26170c;
+  color: #181719;
   font-weight: 680;
-  border: 1px solid #ffab7b;
+  border: 1px solid #ffffff40;
 }
 .primary:hover,
 aside button.primary:hover {
-  background: #ffaa77;
+  background: color-mix(in srgb, var(--orange), white 17%);
 }
 .primary svg {
   width: 16px;
@@ -619,8 +619,8 @@ progress {
 }
 .tabs button[aria-pressed="true"],
 aside button[aria-pressed="true"] {
-  color: #ffb282;
-  background: #41342e;
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 14%, #191c1e);
 }
 .row,
 .spread,
@@ -677,7 +677,7 @@ input[type="range"] {
 }
 .dial.selected,
 .drawerBody > .vectors + .reading {
-  border-color: #ad724e;
+  border-color: var(--orange);
 }
 .dial label {
   font-size: 13px;
@@ -1026,5 +1026,6 @@ summary {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }

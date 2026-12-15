@@ -18,6 +18,7 @@ import { labs, observation } from './lessons'
 import { Controls, Dial, Inspect, Marks, Maths, NumberBox, TermControl } from './controls'
 import { download, exportData } from './io'
 import { share } from './state'
+import { Customise } from './customise'
 
 export const support = 'https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00'
 const repo = 'https://github.com/dmoliveira/spectralab-3d-oscilloscope'
@@ -379,6 +380,7 @@ function Guide() {
       </button>
       <button onClick={() => m.home()}>Home experiment</button>
       <button onClick={() => m.open('Shortcuts')}>Keyboard shortcuts</button>
+      <button onClick={() => m.open('Customise')}>Customise the bench</button>
       <a href="guide.html" target="_blank" rel="noreferrer">
         Learner &amp; teacher guide <ArrowUpRight />
       </a>
@@ -441,6 +443,7 @@ const panels: Record<Panel, () => preact.JSX.Element> = {
   Share,
   'Visual maths': Maths,
   Shortcuts,
+  Customise,
 }
 export function Drawer({ panel }: { panel: Panel }) {
   const Body = panels[panel]
