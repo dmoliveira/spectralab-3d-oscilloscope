@@ -1,6 +1,6 @@
 # SpectraLab OS-8800 · introductory release
 
-**Application revision:** `f1311aa` · tree `0cbdfed`. The project is a static laboratory. The first ten experiments plus the optional notch exercise have working presets, measurement checks and debriefs. See [the backlog](../PLAN.md) for later milestones.
+**Initial release revision:** `f1311aa` · tree `0cbdfed`. The project is a static laboratory. The first ten experiments plus the optional notch exercise have working presets, measurement checks and debriefs. See [the backlog](../PLAN.md) for later milestones.
 
 ## Verified publication
 
@@ -23,6 +23,7 @@ npm run build
 npx playwright install chromium firefox webkit
 npm run test:e2e
 node scripts/measure.mjs
+node scripts/measure.mjs --software
 ```
 
 The development machine used macOS on Apple M5 Pro, Node 26.15.0 and npm 11.21.3. CI pins Node 24.17.0. `npm run dev` was used for manual screenshots; Playwright serves the production build at the nested project path. The independent Python check used NumPy 2.5.5.
@@ -37,14 +38,35 @@ The development machine used macOS on Apple M5 Pro, Node 26.15.0 and npm 11.21.3
 
 ## Rendering evidence
 
-Chromium 160.0.8195.19 headless, 1,440 × 900, ANGLE Vulkan SwiftShader. Simulated 10 Mbps and 50 ms latency, service worker disabled. Timing is to the first available projected knob and sample index. The 60 s scripted case orbit measures animation-frame intervals, not audio deadlines.
+**Apple M5 Pro Metal met the 60 FPS target at full resolution in all four runs.** SwiftShader reached 12.76–23.01 FPS despite reducing resolution for over 99% of frames. Diffuse-only lighting showed no speed advantage, so the default remains standard lighting.
+
+Production build `spectralab-c5bc55339ce0` (cache name in `dist/sw.js`). The [profiler](../scripts/measure.mjs) uses full headless Chromium 160.0.8195.19, a 1,440 × 900 viewport, simulated 10 Mbps and 50 ms latency, and no service worker. WebGL reported `ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)` on hardware and `SwiftShader Device (LLVM 10.0.0)` with `--software`. Both started at 1,354 × 622 with 121 draw calls and 62,238 triangles.
+
+Each command runs two 60 s orbits in fresh browser contexts. Repeat each with `--reverse` to put Lambert first. `?diagnostics=lambert` changes the painted parts from metallic/roughness shading to diffuse lighting. The glass, CRT textures, geometry and drag-resolution policy are the same in both variants.
+
+| Renderer | Lighting · order | Ready | Scaled / total frames | FPS | p50 / p95 |
+|---|---|---:|---:|---:|---:|
+| Metal | Standard · first | 2,379 ms | 0 / 3,601 | 60.00 | 16.7 / 16.7 ms |
+| Metal | Lambert · second | 570 ms | 0 / 3,601 | 60.00 | 16.7 / 16.7 ms |
+| Metal | Lambert · first | 544 ms | 0 / 3,601 | 60.00 | 16.7 / 16.7 ms |
+| Metal | Standard · second | 549 ms | 0 / 3,601 | 60.00 | 16.7 / 16.7 ms |
+| SwiftShader | Standard · first | 4,508 ms | 1,374 / 1,381 | 23.01 | 49.9 / 50.1 ms |
+| SwiftShader | Lambert · second | 1,928 ms | 760 / 766 | 12.76 | 66.7 / 133.3 ms |
+| SwiftShader | Lambert · first | 10,456 ms | 999 / 1,006 | 16.74 | 50.0 / 66.8 ms |
+| SwiftShader | Standard · second | 2,173 ms | 1,046 / 1,053 | 17.55 | 50.0 / 66.7 ms |
+
+Ready means a projected knob, a positive sample index and a submitted draw. Both first-in-pair SwiftShader starts missed the 3 s target. Startup varied substantially; the second context shares a browser process with the first. Each orbit must reach the rear and return six times. Intervals count animation callbacks with a new Three.js render submission, not physical presentation or audio deadlines. Scaled frames use the existing 0.56 drag pixel ratio.
+
+### Earlier headless-shell measurements
+
+The original headless shell used ANGLE Vulkan SwiftShader on the same Mac. These runs timed all animation callbacks and checked readiness at the first available projected knob and sample index. The different browser mode and counting method limit comparisons with the newer profile.
 
 | Run | Resources, encoded | First ready | Draws | Triangles | FPS | p50 / p95 |
 |---|---:|---:|---:|---:|---:|---:|
 | Initial profile | 349,776 B | 984 ms | 351 | 62,238 | 13.37 | 66.7 / 100.1 ms |
 | Static case batches and adaptive drag resolution | 351,137 B | 1,464 ms | 121 | 62,238 | 11.77 | 66.7 / 200.0 ms |
 
-Startup met the 3 s target in these runs. Batching reduced draw calls; these software-rendered results **miss the 60 FPS target** and do not demonstrate a frame-rate gain. The two local runs were not isolated hardware benchmarks. Static, locked sine traces avoid redundant scene draws. No smoothness claim is made for physical devices.
+Batching reduced draw calls. These two software-rendered runs did not demonstrate a frame-rate gain.
 
 Screenshots: [bench](images/instrument.webp), [front](images/front.webp), [rear](images/rear.webp), [controls](images/controls.webp), [CRT](images/main-crt.webp), [cancellation](images/cancellation.webp), [beats](images/beats.webp), [helix](images/helix.webp), [notebook](images/notebook.webp), [phone](images/phone.webp).
 

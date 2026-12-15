@@ -17,8 +17,12 @@ export type Actions = {
 const front = 180
 const blank = new T.Vector3()
 const vector = (x: number, y: number, z = 0) => new T.Vector3(x - 290, 150 - y, z + front)
+// The orbit profiler can isolate the cost of specular/metallic shading on the painted parts.
+const diffuseOnly = new URLSearchParams(location.search).get('diagnostics') === 'lambert'
 const paint = (color: string, metalness = 0.12, roughness = 0.55) =>
-  new T.MeshStandardMaterial({ color, roughness, metalness })
+  diffuseOnly
+    ? new T.MeshLambertMaterial({ color })
+    : new T.MeshStandardMaterial({ color, roughness, metalness })
 const solid = (color: string) => new T.MeshBasicMaterial({ color })
 const steel = paint('#a9aca7', 0.44, 0.33),
   black = paint('#242726'),
@@ -434,6 +438,7 @@ export class Bench {
     const p = part.position.clone().project(this.camera)
     const rect = this.canvas.getBoundingClientRect()
     return {
+      caseMaterial: enamel.type,
       x: rect.x + ((p.x + 1) * rect.width) / 2,
       y: rect.y + ((1 - p.y) * rect.height) / 2,
       angle: this.dials.find((d) => d.k.key === id)?.pivot.rotation.z,

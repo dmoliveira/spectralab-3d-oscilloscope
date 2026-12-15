@@ -12,6 +12,8 @@ Start with the [README commands](README.md#️-run-locally) and [engineering not
 
 ## Release checks
 
-Run `npm run format`, then typecheck, lint, tests, build and `npm run test:e2e`. For a rendering change inspect the first view, rear, enlarged main CRT and mobile layout before regenerating the [gallery](docs/assets.md). Use `node scripts/measure.mjs` for the 60-second Orbit profile after building. Summarise reproducible evidence and limitations in the pull request.
+Run `npm run format`, then typecheck, lint, tests, build and `npm run test:e2e`. For a rendering change inspect the first view, rear, enlarged main CRT and mobile layout before regenerating the [gallery](docs/assets.md). Summarise reproducible evidence and limitations in the pull request.
+
+After building, run `node scripts/measure.mjs` with full Playwright Chromium installed. It checks for hardware WebGL2 and measures two 60-second orbits, standard lighting first and diffuse-only lighting second. Use `--software` for SwiftShader and `--reverse` to swap the order. Run profiles one at a time and report the renderer, scaled frames and [frame times](docs/release.md#rendering-evidence).
 
 For a fork, change the project base in `vite.config.ts`, `playwright.config.ts`, showcase and measurement scripts, canonical metadata, sitemap and README links. Select **Settings → Pages → GitHub Actions**. Only the deployment job needs Pages write and identity-token permissions.

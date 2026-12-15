@@ -8,12 +8,13 @@ The shipping target is a local-first, introductory signal processing laboratory.
 - [x] M1–2 — calibrated Canvas and Three.js bench, dial picking, dual generators, cancellation and optional audio.
 - [x] M3 introductory curriculum — ten measured experiments, mathematical projections, notebook, CSV/WAV/PNG/JSON/Markdown, accessibility controls, offline shell and deployment checks.
 - [x] Selected extensions — four biquad filters, a measured hum-rejection lab, direct DFT sampler, bounded spectrogram and waterfall, printable worksheet and teacher material.
+- [x] M3 orbit profile — both standard and diffuse-only lighting sustained 60 FPS at full resolution on Apple M5 Pro Metal. SwiftShader missed the target in both run orders. See the [renderer comparison](docs/release.md#rendering-evidence).
 
 Published [GitHub Pages build](https://dmoliveira.github.io/spectralab-3d-oscilloscope/) at `8ed9ad1`. All five production smoke checks passed. Evidence: [release report](docs/release.md). The introductory product is usable; the full field-guide acceptance contract has outstanding items.
 
 ## Next concrete task
 
-Profile the 60 s camera orbit on a hardware-accelerated browser. Run `node scripts/measure.mjs` after `npm run build` and inspect the GPU renderer string. The automated Apple M5 Pro run used SwiftShader and missed the frame-time target despite fewer draw calls. Compare the same path with hardware acceleration and reduced shaders before changing trace quality.
+Isolate the SwiftShader bottleneck during a drag. Compare fewer triangles on the case and knobs with the current geometry at the same drawing-buffer size. Use the 60 s orbit in `node scripts/measure.mjs --software`, record p95 and scaled frames, and check that release and cancellation restore full detail. Keep trace precision and dial picking intact.
 
 ## Backlog
 
