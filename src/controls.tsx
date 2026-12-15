@@ -2,7 +2,6 @@ import { useId, useMemo, useState } from 'preact/hooks'
 import { Minus, Plus, RotateCcw } from 'lucide-preact'
 import { lab as m, type Section } from './lab'
 import {
-  clamp,
   display,
   filters,
   format,
@@ -13,7 +12,9 @@ import {
   plots,
   round,
   shapes,
+  sensitivity,
   sizes,
+  spans,
   spec,
   time,
   timeSteps,
@@ -29,7 +30,11 @@ import { preset } from './lessons'
 import { equations, sourceEquation } from './maths'
 import { PartHelp } from './learn'
 import { isPart, type Part } from './parts'
+import { BandTools, BinSummary, Generators, PhasorContext, Warnings } from './workspace'
+import { outside, spectrumBand } from './ranges'
+import { pathName } from './axes'
 import { quantity } from './entry'
+import { cursorReadings, periodMarks, snaps } from './cursors'
 import './maths.css'
 
 export function Tabs<T extends string>({
@@ -347,11 +352,54 @@ function Source({ ch }: { ch: Channel }) {
           ? 'Discontinuities may alias.'
           : 'Band-limited edge correction on pulse, saw, square and triangle.'}
       </small>
+      <details>
+        <summary>Knobs and exact values</summary>
+        <p>
+          Drag up or scroll over a knob. Hold Shift for fine control. Double-click a knob to reset or its
+          readout to type a value. Escape cancels a drag.
+        </p>
+        <Select
+          name="Knob sensitivity"
+          choices={sensitivity}
+          current={m.sensitivity}
+          change={(s) => {
+            m.sensitivity = s
+            m.paint()
+          }}
+        />
+        <Toggle
+          name="Rotate around knob"
+          on={m.rotary}
+          set={(on) => {
+            m.rotary = on
+            m.paint()
+          }}
+        />
+        <Select
+          name="Frequency snap"
+          choices={[0, 1, 5, 10, 50, 100]}
+          current={m.snapHz}
+          show={(v) => (v ? hz(v) : 'Off')}
+          change={(n) => {
+            m.snapHz = n
+            m.paint()
+          }}
+        />
+        <p>
+          Try 1k or 440Hz, 0.5ms or 100us. Angles use degrees (45deg) unless you write radians (π/2 or 1.57rad).
+          Q accepts 1/sqrt(2).
+        </p>
+      </details>
     </>
   )
 }
 export function Controls() {
   const { p, fx, section } = m
+  const band = m.current && spectrumBand(p, m.current)
+  const nyquist = (m.current?.fs ?? (p.sampler || 48000)) / 2
+  const options = spans.filter((n) => n <= nyquist)
+  const upper = band?.hi ?? p.span
+  if (!options.includes(upper)) options.push(upper)
   const effect = (update: Partial<typeof fx>) => {
     m.fx = { ...m.fx, ...update }
     m.paint()
@@ -368,7 +416,7 @@ export function Controls() {
         }}
       />
       <Select part="mix" name="Combine" choices={mixes} current={p.mix} change={(mix) => change({ mix })} />
-      {(section === 'A' || section === 'B') && <Source ch={section === 'A' ? 'a' : 'b'} />}
+      {(section === 'A' || section === 'B') && <Source key={section} ch={section === 'A' ? 'a' : 'b'} />}
       {section === 'Scope' && (
         <>
           <Select
@@ -378,6 +426,7 @@ export function Controls() {
             current={p.plot}
             change={(plot) => change({ plot })}
           />
+          {m.screen === 'spectrum' || !m.expanded ? <PhasorContext /> : null}
           <Select
             part="time"
             name="Time / div"
@@ -394,19 +443,39 @@ export function Controls() {
             change={(gain) => change({ gain })}
           />
           <NumberBox name="Vertical centre" min={-4} max={4} n={p.pan} set={(pan) => change({ pan })} />
-          <button
-            onClick={() => {
-              const peak = m.current?.stats.peak ?? 1
-              const target = 1 / (p.a.hz * 4)
-              change({
-                gain: gains.find((g) => g * 3.6 >= peak) ?? 5,
-                pan: 0,
-                time: timeSteps.find((t) => t >= target) ?? 1,
-              })
-            }}
-          >
-            Auto fit
-          </button>
+          {!m.expanded && (
+            <button
+              class="primary"
+              title="Auto Set · U"
+              disabled={!m.current || !m.power}
+              onClick={() => m.fit()}
+            >
+              Auto Set
+            </button>
+          )}
+          <details>
+            <summary>Auto Set locks</summary>
+            <small>
+              Keep these settings when fitting the trace and trigger. Lock the spectrum range in FFT.
+            </small>
+            {(
+              [
+                ['time', 'Time / div'],
+                ['vertical', 'Vertical scale and centre'],
+                ['length', 'FFT length'],
+              ] as const
+            ).map(([key, label]) => (
+              <Toggle
+                key={key}
+                name={`Lock ${label}`}
+                on={m.locks[key]}
+                set={(on) => {
+                  m.locks[key] = on
+                  m.refresh()
+                }}
+              />
+            ))}
+          </details>
           <h3>Trigger</h3>
           <Select
             part="trigger"
@@ -461,12 +530,25 @@ export function Controls() {
               />
             </>
           )}
+          <h3>Spectrum range</h3>
+          <BandTools />
+          <small>
+            Auto follows prominent peaks. Manual lets Auto Set fit the range. Locked keeps it until you change
+            it.
+          </small>
+          <NumberBox
+            name="Lower limit (Hz)"
+            unit="Hz"
+            n={p.bandMode === 'Auto' ? 0 : p.lower >= upper ? 0 : p.lower}
+            max={Math.max(0, upper - 1)}
+            set={(lower) => m.setBand(lower, upper)}
+          />
           <Select
             name="Upper limit"
-            choices={[500, 1000, 2000, 5000, 10000, 24000]}
+            choices={options}
             show={hz}
-            current={p.span}
-            change={(span) => change({ span })}
+            current={upper}
+            change={(span) => m.setBand(p.bandMode !== 'Auto' && p.lower < span ? p.lower : 0, span)}
           />
           <Select
             name="Scale"
@@ -483,7 +565,7 @@ export function Controls() {
         <>
           <Dial id="volume" />
           <button data-cue onClick={() => m.button('power')}>
-            {m.power ? 'Standby' : 'Power on'}
+            {m.power ? 'Standby' : 'Switch on'}
           </button>
           <button onClick={() => m.open('Customise')}>Skins, backgrounds &amp; sounds</button>
           <Toggle name="Clean precision mode" on={fx.clean} set={(clean) => effect({ clean })} />
@@ -517,38 +599,143 @@ export function Controls() {
         <button disabled={!m.future.length} onClick={() => m.undo(true)}>
           Redo
         </button>
-        <button onClick={() => m.open('Inspect')}>Inspect</button>
+        <button onClick={() => m.open('Inspect')}>Measure</button>
       </div>
+      {section !== 'Display' && <Warnings />}
     </>
   )
 }
 export function Marks({ bins = false }: { bins?: boolean }) {
   const span = m.p.time * 10
+  const amplitude = !bins && m.view.markMode === 'amplitude'
   return (
     <>
-      {m.marks.map((n, i) => (
+      {!bins && m.id !== 0 && (
+        <Tabs
+          choices={['Time', 'Amplitude'] as const}
+          active={amplitude ? 'Amplitude' : 'Time'}
+          select={(t) => {
+            m.amplitude = t === 'Amplitude'
+            m.paint()
+          }}
+        />
+      )}
+      {(amplitude ? m.levels : m.marks).map((n, i) => (
         <NumberBox
-          key={i}
-          name={`${bins ? 'Peak' : 'Cursor'} ${i + 1} (${bins ? 'Hz' : 's'})`}
+          key={`${amplitude}-${i}`}
+          name={`${bins ? 'Peak' : 'Cursor'} ${i + 1} (${bins ? 'Hz' : amplitude ? 'u' : 's'})`}
+          unit={bins ? 'Hz' : amplitude ? 'u' : 's'}
           n={n}
-          max={bins ? 24000 : span}
-          step={bins ? 1 : Math.min(0.01, span / 200)}
-          set={(v) => m.setMark(i, v)}
+          min={amplitude ? m.p.pan - 4 * m.p.gain : 0}
+          max={bins ? (m.current?.fs ?? 48000) / 2 : amplitude ? m.p.pan + 4 * m.p.gain : span}
+          step={bins ? 1 : amplitude ? m.p.gain / 10 : Math.min(0.01, span / 200)}
+          set={(v) => {
+            if (amplitude) {
+              m.levels[i] = v
+              m.paint()
+            } else m.setMark(i, v)
+          }}
         />
       ))}
-      {!bins && <CursorInfo />}
+      {amplitude ? (
+        <div class="reading">Δy {round(m.levels[1] - m.levels[0], 5)} u</div>
+      ) : (
+        !bins && <CursorInfo />
+      )}
     </>
   )
 }
 function CursorInfo() {
   const r = m.current
   if (!r) return null
-  const [a, b] = m.marks.map((t) => clamp(Math.round(t * r.fs + r.offset), 0, r.data.result.length - 1))
-  const dt = (b - a) / r.fs
+  const { dt, reciprocal, dy, a, b } = cursorReadings(m.marks, r)
+  const visible = m.marks.every((t) => t <= 10 * m.p.time)
   return (
-    <div class="reading">
-      Δt {time(dt)} · {dt ? hz(Math.abs(1 / dt)) : '—'} · Δy {round(r.data.result[b] - r.data.result[a])}
-    </div>
+    <>
+      <div class="reading">
+        Δt {time(dt)} · 1/Δt {reciprocal ? hz(reciprocal) : '—'}
+        {visible ? (
+          <>
+            {' '}
+            · Δy {round(dy, 5)} u
+            <br />
+            Nearest samples: {round(a, 5)} → {round(b, 5)} u
+          </>
+        ) : (
+          <small>Cursor outside the trace. Increase Time / div or move it to compare samples.</small>
+        )}
+      </div>
+      <small>The reciprocal gives frequency only when the cursors are one cycle apart.</small>
+      <Select
+        name="Snap cursors"
+        choices={snaps}
+        current={m.snap}
+        change={(s) => {
+          m.snap = s
+          m.refresh()
+        }}
+      />
+      {m.panel === 'Inspect' && <CursorTools />}
+    </>
+  )
+}
+function CursorTools() {
+  const [focus, setFocus] = useState(0)
+  const r = m.current
+  if (!r) return null
+  const period = periodMarks(r, 10 * m.p.time)
+  const centre = Math.round(r.offset + m.marks[focus] * r.fs)
+  const samples = r.data.result
+  const at = (i: number) => `${140 + (i - centre) * 9},${45 - (10 * (samples[i] - m.p.pan)) / m.p.gain}`
+  const indices = Array.from({ length: 31 }, (_, i) => centre + i - 15).filter(
+    (i) => i >= 0 && i < samples.length,
+  )
+  return (
+    <>
+      <button
+        disabled={!period}
+        onClick={() => {
+          if (period) {
+            m.marks[0] = period[0]
+            m.setMark(1, period[1])
+          }
+        }}
+      >
+        Mark one period
+      </button>
+      <small>
+        {period
+          ? 'Based on consecutive rising mean crossings. Use with a single steady tone.'
+          : 'Need two consistent rising crossings on screen. Try increasing Time / div.'}
+      </small>
+      <details>
+        <summary>Sample magnifier</summary>
+        <Select name="Centre on cursor" choices={[1, 2]} current={focus + 1} change={(n) => setFocus(n - 1)} />
+        <svg
+          class="cursor-detail"
+          viewBox="0 0 280 90"
+          role="img"
+          aria-label={`Samples around cursor ${focus + 1}`}
+        >
+          <path d="M140 0V90 M0 45H280" stroke="#99c4b580" />
+          <polyline points={indices.map(at).join(' ')} stroke="#87efbb" fill="none" />
+          {indices.map((i) => (
+            <circle
+              key={i}
+              cx={140 + (i - centre) * 9}
+              cy={45 - (10 * (samples[i] - m.p.pan)) / m.p.gain}
+              r={i === centre ? 4 : 2}
+              fill={i === centre ? '#ffb55f' : '#87efbb'}
+            />
+          ))}
+        </svg>
+        <small>
+          {centre >= samples.length
+            ? 'Outside current view'
+            : `Sample ${r.start + centre} · ${round(samples[centre], 6)} u · ${time(1 / r.fs)} per point`}
+        </small>
+      </details>
+    </>
   )
 }
 function SpectrumInfo() {
@@ -560,24 +747,40 @@ function SpectrumInfo() {
       <p class="reading">
         {hz(r.fs)} · {r.fft.n} samples
         <br />
-        {time(r.fft.n / r.fs)} · Δf {round(r.fft.df, 5)} Hz
+        {time(r.fft.n / r.fs)} · Δf {round(r.fft.df, 6)} Hz
         <br />
         {p.sampler ? 'Rectangular DFT' : p.window} · hop {r.fft.n / 2}
       </p>
-      <small>
-        Bin centres may differ from the generator. A longer observation narrows the spacing.{' '}
-        {p.scale === 'PSD' ? 'PSD: dB relative to 1 u²/Hz.' : 'dB relative to unit peak.'}
-      </small>
+      <div class="reading">
+        <Generators />
+        <BinSummary />
+      </div>
+      <small>Amplitude: dB relative to 1 u peak. PSD: power per hertz, dB relative to 1 u²/Hz.</small>
+      <details>
+        <summary>Why does the bin differ?</summary>
+        <p>
+          The analyser measures a finite record. Bin spacing is sample rate ÷ record length. A longer record
+          puts the bins closer together.
+        </p>
+        <p>
+          At 48 kHz with 8,192 samples, a 750 Hz sine fits exactly in bin 128. At 1,000 Hz it falls between
+          bins. Energy spreads to neighbours (leakage), so even the strongest bin can read low.
+        </p>
+        <p>
+          Hann softens the record edges to reduce leakage. Rectangular keeps them sharp. For an isolated sine or
+          cosine, the estimated tone interpolates across three bins. The measured bin stays unchanged.
+        </p>
+      </details>
       {p.log && <p>DC: {round(r.fft.bins[0], 5)} u</p>}
     </>
   )
 }
 export function Inspect() {
   const r = m.current
-  const [bin, set] = useState(0)
   if (!r) return <p>Acquiring…</p>
   const { stats: s, fft: f } = r,
-    i = clamp(Math.round(bin), 0, f.bins.length - 1)
+    i = Math.min(m.bin ?? f.peak, f.bins.length - 1)
+  const band = spectrumBand(m.p, r)
   return (
     <>
       <div class="row">
@@ -588,7 +791,7 @@ export function Inspect() {
         Epoch {r.epoch} · Sample {r.index.toLocaleString()} · {r.locked ? 'Triggered' : 'Free / waiting'}
       </small>
       <h3>
-        {m.p.mix} · {time(s.seconds)} interval
+        {pathName(m.p)} · {time(s.seconds)} interval
       </h3>
       <div class="metrics">
         {Object.entries({
@@ -598,6 +801,8 @@ export function Inspect() {
           RMS: s.rms,
           'AC RMS': s.ac,
           'Crossings (Hz)': s.hz,
+          'Period (s)': s.hz ? 1 / s.hz : null,
+          'Crest factor': s.rms > 1e-7 ? s.peak / s.rms : null,
         }).map(([k, n]) => (
           <div key={k}>
             {k}
@@ -605,12 +810,20 @@ export function Inspect() {
           </div>
         ))}
       </div>
-      <small>Partial cycles can bias mean and RMS. Crossing rate describes a single tone best.</small>
-      <h3>Time cursors</h3>
-      <Marks />
+      <small>Crossing rate and period describe a single steady tone best.</small>
+      <small>
+        {time(m.p.time)}/div · {m.p.gain} u/div · {m.p.trigger.toUpperCase()} {m.p.edge}
+      </small>
+      <Warnings />
+      {m.id !== 9 && (
+        <>
+          <h3>{m.id === 7 ? 'Frequency cursors' : 'Scope cursors'}</h3>
+          <Marks bins={m.id === 7} />
+        </>
+      )}
       <h3>Spectrum</h3>
       <SpectrumInfo />
-      <NumberBox name="Bin cursor" step={1} n={i} max={f.bins.length - 1} set={set} />
+      <NumberBox name="Bin cursor" step={1} integer n={i} max={f.bins.length - 1} set={(k) => m.selectBin(k)} />
       <div class="reading">
         {hz(i * f.df)} · {round(f.bins[i], 5)} u · {round(db(f.bins[i]), 2)} dB
         <br />
@@ -618,8 +831,9 @@ export function Inspect() {
       </div>
       <h3>Strongest peaks</h3>
       {f.peaks.slice(0, 6).map((k) => (
-        <button class="spread" key={k} onClick={() => set(k)}>
-          {hz(k * f.df)} <small>{round(db(f.bins[k]), 2)} dB</small>
+        <button class="spread" key={k} onClick={() => m.selectBin(k)}>
+          {hz(k * f.df)} {outside(band, k * f.df) && <small>{k * f.df > band.hi ? '→' : '←'} Off screen</small>}{' '}
+          <small>{round(db(f.bins[k]), 2)} dB</small>
         </button>
       ))}
       <button data-cue disabled={!m.power} onClick={() => m.take()}>
@@ -647,6 +861,7 @@ function resetView() {
 
 function showMaths(p: Patch) {
   m.tab = 'Scope'
+  if (m.expanded && m.screen === 'spectrum') m.screen = 'scope'
   m.change(p)
   resetView()
 }
@@ -661,7 +876,7 @@ export function Maths() {
     }
   }, [p, mathsOrigin])
   const fs = p.sampler || m.current?.fs || 48000
-  const theta = (p.a.phase + m.angle) % 360
+  const theta = (((p.a.phase + m.angle) % 360) + 360) % 360
   const radians = (theta * Math.PI) / 180
   return (
     <>
@@ -715,6 +930,7 @@ export function Maths() {
         />
       </div>
       <p>{active?.hint ?? captions[p.plot]}</p>
+      {(!m.expanded || m.screen === 'spectrum') && <PhasorContext />}
       {['Helix', 'Harmonic stack'].includes(p.plot) && (
         <Range
           name={`Rotation ${m.rotation}°`}
@@ -730,21 +946,37 @@ export function Maths() {
       )}
       {m.hasProjection && (
         <>
+          {p.plot === 'Unit circle' && (
+            <>
+              <Range
+                name={`Preview θ ${round(theta, 1)}°`}
+                min={0}
+                max={359.9}
+                n={theta}
+                step={0.1}
+                set={(n) => m.stepProjection(n - theta)}
+              />
+              <small>
+                Drag the circle or the curves to compare cos θ and sin θ. This preview leaves the generator
+                phase and measured samples intact.
+              </small>
+            </>
+          )}
           <p class="reading">
             A angle: {round(theta, 1)}° · {round(radians)} rad
             <br />
             cos θ = {round(Math.cos(radians))} · sin θ = {round(Math.sin(radians))}
             {p.plot === 'Phasors' && (
               <>
-                <br />B angle: {round((p.b.phase + (m.angle * p.b.hz) / p.a.hz) % 360, 1)}°
+                <br />B angle: {round((((p.b.phase + (m.angle * p.b.hz) / p.a.hz) % 360) + 360) % 360, 1)}°
               </>
             )}
           </p>
           <Select
             name="Visual clock"
             current={m.speed}
-            choices={[0, 0.25, 0.5, 1]}
-            show={(n) => (n ? `${n * 90}°/s` : 'Stopped')}
+            choices={[0, -1, -0.25, 0.01, 0.25, 0.5, 1, 2, 5, 10]}
+            show={(n) => (n ? `${round(n * 90)}°/s` : 'Stopped')}
             change={(v) => {
               m.animate(v)
               m.paint()

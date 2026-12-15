@@ -45,11 +45,11 @@ export function explain(id: Part, lab: Lab): Explanation {
       return {
         name: 'Spectrum analyser',
         reading: `${p.sampler ? 'DFT' : 'FFT'} · ${p.scale}`,
-        summary: 'The amber screen separates the same signal into the frequencies that make it up.',
+        summary: 'The amber screen separates the measured result into the frequencies that make it up.',
         detail:
           'Think of picking out notes in a chord. Left to right goes from low to high pitch. Taller peaks mean stronger contributions. The FFT (fast Fourier transform) is the calculation that finds them.',
         tryIt:
-          'Solo a 440 Hz sine on A. Look for one main peak near 440 Hz. Change to Square and raise the FFT upper limit to 5 kHz to see extra peaks.',
+          'Solo a 440 Hz sine on A. Find the bin near 440 Hz. Switch to Square, then choose Auto in FFT to see the extra peaks. Show peak brings a hidden peak into view.',
         target: 'FFT',
       }
     case 'a':

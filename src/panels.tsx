@@ -371,8 +371,8 @@ function Guide() {
         <Lightbulb /> Learn what each part does · E
       </button>
       <p>
-        The left screen shows amplitude against time. The amber screen shows which frequencies are present. They
-        read the same samples.
+        Scope shows the signal over time. The amber spectrum measures the frequencies in that signal. XY
+        compares the two inputs. Views marked Demo illustrate the maths separately.
       </p>
       <p>
         Drag a knob upwards to increase its setting. Hold Shift for precision, or click the knob for exact
@@ -386,6 +386,11 @@ function Guide() {
       <button onClick={() => m.showCommands()}>Keyboard shortcuts</button>
       <button onClick={() => m.open('Customise')}>Customise the bench</button>
       <button onClick={() => m.open('Visual maths')}>Visual maths presets</button>
+      <button onClick={() => m.arrange('Analysis')}>Open Analysis · W</button>
+      <p>
+        Double-click a screen to enlarge it. Press U for Auto Set and I for measurements. Click Show peak to
+        reveal a frequency outside the visible range.
+      </p>
       {document.documentElement.dataset.build && <small>Build {document.documentElement.dataset.build}</small>}
       <a href="guide.html" target="_blank" rel="noreferrer">
         Learner &amp; teacher guide <ArrowUpRight />
