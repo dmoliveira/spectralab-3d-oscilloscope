@@ -76,6 +76,28 @@ Batching reduced draw calls. These two software-rendered runs did not demonstrat
 
 Screenshots: [bench](images/instrument.webp), [front](images/front.webp), [rear](images/rear.webp), [controls](images/controls.webp), [CRT](images/main-crt.webp), [cancellation](images/cancellation.webp), [beats](images/beats.webp), [helix](images/helix.webp), [notebook](images/notebook.webp), [phone](images/phone.webp).
 
+## Acquisition audit · 16 December 2026 · local verification
+
+Tested `fd8a227` (local build `6211615`) against `d894014`, the build reported by GitHub Pages. The supplied `.mjs` download contained an HTML page. The checks below use native imports and browser controls reconstructed from the written audit.
+
+| 48 kHz case | Before | After |
+|---|---|---|
+| 100 Hz sine, 100 ms holdoff, read every 480 samples | Accepted 3,360 → 3,840 → 4,320 | 3,360 → 8,160 → 12,960; 4,800 samples apart on both edges |
+| Solo B at 2 Hz, peak 0.4, 100 ms/div; A at 440 vs 2 Hz | 100 ms vs 1 s; missing vs 2 Hz; RMS 0.247112 vs 0.282843 | 1 s, 2 Hz and RMS 0.282843 in both cases |
+| 1 Hz sine, 1 s/div | No rate or period marks | 1 Hz; marks at 0.5 s and 1.5 s |
+| Same sweep, first raw index | Trailing CSV started 24,009 samples after the visible trace | Visible trace CSV starts at the exact display buffer index. Original trailing CSV still available. |
+| 5,530.62 Hz, peak 0.72, 100 µs/div; 240 one-sample steps | Maximum nearest-point difference 0.350340 u | Maximum interpolated absolute Δy below 2 × 10⁻¹⁵ u; nearest raw values shown separately |
+
+Normal retained a locked sweep through an unreachable level, gain change and pause. Single ignored pre-roll. A separate audio-clock regression caught a second arm during monitor startup: with a 100 Hz sine and the wall clock held at sample 8,192, the trigger now stays at 8,640 instead of advancing to 9,120. The final audio buffer is zero-padded after the stopped index.
+
+**Checks.** Node 24.17.0: formatting, typecheck, lint, build and `git diff --check` passed. Vitest: 47 passed in eight files, including 18 waveform combinations and 36 FFT/window pairs. Playwright: 41 passed, 22 platform-specific skips across Chromium, Firefox and WebKit. The suite covers all 11 lessons and progress reset, snapshots, invalid import recovery, offline reload, cursor controls, CSV, metadata, raw WAV and both PNGs.
+
+NumPy 2.5.5 reproduced the cancellation, beats and 1 Hz downloads with the existing [script](reproduce.py). The 440 and 442 Hz projections were 0.300000 each. Separately, all 480,002 points of the slow trace matched the expected sine within 10⁻⁶ u. All overlapping CSV rows matched exactly; interpolating the three recorded triggers gave level errors below 10⁻¹² u.
+
+An instrumented headless Chromium spot check at 1 s/div and N = 65,536 saw median/p95 animation callback intervals of 16.7/83.3 ms and worker frame intervals of 94.8/99.0 ms over 31 acquisition intervals. No samples were discarded by the silent clock's catch-up limit; no audio underruns were observed over 106,496 worklet frames after startup. WebGL loss and restore, pause/resume, mute, a simulated hidden-tab event and switching between 1, 2 and 48 kHz also passed. These short checks do not establish long-run performance, device latency or behaviour on physical touch hardware.
+
+**Changed files.** Acquisition: `src/dsp/{analysis,engine,scope}.ts`, `src/worker.ts`, `src/lessons.ts`. Controls and exports: `src/{axes,cursors,io,lab}.ts`, `src/{controls,meter,panels,workspace}.tsx`. Regressions: `tests/unit/{capture,cursors,measurements,trigger,worker}.test.ts`, `tests/browser/{acquisition,lab}.spec.ts`. Guidance: `README.md`, `PLAN.md`, `public/guide.html`, `docs/engineering.md` and this log.
+
 ## Boundaries
 
 The 3D instrument is procedural. The displays use Canvas textures; the helix and harmonic stack are adjustable projections, and the history views show display slices. Signal edits restart a deterministic acquisition epoch, with a one-buffer listening crossfade for live replacements. WAV is float32 only. Saved captures retain raw samples for export, while reopening a patch starts a new run. The worklet consumes Worker-generated samples rather than taking over synthesis. A stalled Worker can interrupt audio.
