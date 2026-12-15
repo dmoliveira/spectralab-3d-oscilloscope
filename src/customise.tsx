@@ -1,7 +1,16 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Ban, Check, RotateCcw } from 'lucide-preact'
-import { finishes, finishesByName, original, rooms, stickers, type Finish, type Sticker } from './appearance'
-import { printSticker } from './stickers'
+import {
+  classics,
+  finishes,
+  finishesByName,
+  original,
+  portraits,
+  rooms,
+  type Finish,
+  type Sticker,
+} from './appearance'
+import { loadPortraits, printSticker } from './stickers'
 import { lab as m } from './lab'
 import { Meter } from './meter'
 
@@ -30,18 +39,78 @@ function Miniature({ finish: f }: { finish: Finish }) {
 function Badge({ id }: { id: Sticker }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
-    if (id !== 'None') ref.current?.getContext('2d')?.drawImage(printSticker(id), 0, 0, 96, 96)
+    const print = printSticker(id)
+    const c = ref.current?.getContext('2d')
+    if (print && c) c.drawImage(print, 0, 0, 192, 192)
   }, [id])
-  return id === 'None' ? <Ban /> : <canvas ref={ref} width="96" height="96" />
+  return id === 'None' ? <Ban /> : <canvas ref={ref} width="192" height="192" />
+}
+
+function StickerBook() {
+  const [flatSide, setFlatSide] = useState<'front' | 'rear'>('front')
+  const side = m.fallback ? flatSide : m.camera === 'Rear' ? 'rear' : 'front'
+  const [ready, setReady] = useState(() => !!printSticker(portraits[0]))
+  const book = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (location.pathname.endsWith('/stickers.html')) book.current?.scrollIntoView({ block: 'start' })
+  }, [])
+  useEffect(() => {
+    if (!ready)
+      void loadPortraits().then(
+        () => setReady(true),
+        () => m.notice('Sticker sheet unavailable.'),
+      )
+  }, [ready])
+  const view = (place: typeof side) => {
+    if (m.fallback) setFlatSide(place)
+    else m.move(place === 'front' ? 'Front' : 'Rear')
+  }
+  const option = (id: Sticker, number?: number) => {
+    const disabled = number !== undefined && !ready
+    return (
+      <button
+        key={id}
+        aria-label={`${side} sticker: ${id}`}
+        title={id}
+        disabled={disabled}
+        aria-pressed={m.look[side] === id}
+        onClick={() => {
+          const visible =
+            side === 'rear' ? m.camera === 'Rear' : ['Bench view', 'Orbit', 'Front'].includes(m.camera)
+          if (m.customCamera || !visible) view(side)
+          m.customise({ [side]: id })
+        }}
+      >
+        {!disabled && <Badge id={id} />}
+        {number !== undefined && (
+          <span>
+            <b>0{number}</b> {id}
+          </span>
+        )}
+      </button>
+    )
+  }
+  return (
+    <section class="sticker-book" aria-label="Case stickers" ref={book}>
+      <div class="spread">
+        <b>Case stickers</b>
+        <div class="tabs">
+          <button aria-pressed={side === 'front'} onClick={() => view('front')}>
+            Front
+          </button>
+          <button aria-pressed={side === 'rear'} onClick={() => view('rear')}>
+            Rear
+          </button>
+        </div>
+      </div>
+      <div class="badges">{classics.map((id) => option(id))}</div>
+      <div class="badges portraits">{portraits.map((id, i) => option(id, i + 1))}</div>
+    </section>
+  )
 }
 
 export function Customise() {
   const { look } = m
-  const [side, setSide] = useState<'front' | 'rear'>(m.camera === 'Rear' ? 'rear' : 'front')
-  const view = (place: typeof side) => {
-    setSide(place)
-    if (!m.fallback) m.move(place === 'front' ? 'Front' : 'Rear')
-  }
   return (
     <>
       <div class="spread">
@@ -68,35 +137,7 @@ export function Customise() {
           </button>
         ))}
       </div>
-      <div class="spread">
-        <b>Case stickers</b>
-        <div class="tabs">
-          <button aria-pressed={side === 'front'} onClick={() => view('front')}>
-            Front
-          </button>
-          <button aria-pressed={side === 'rear'} onClick={() => view('rear')}>
-            Rear
-          </button>
-        </div>
-      </div>
-      <div class="badges">
-        {stickers.map((id) => (
-          <button
-            key={id}
-            aria-label={`${side} sticker: ${id}`}
-            title={id}
-            aria-pressed={look[side] === id}
-            onClick={() => {
-              const visible =
-                side === 'rear' ? m.camera === 'Rear' : ['Bench view', 'Orbit', 'Front'].includes(m.camera)
-              if (m.customCamera || !visible) view(side)
-              m.customise({ [side]: id })
-            }}
-          >
-            <Badge id={id} />
-          </button>
-        ))}
-      </div>
+      <StickerBook />
       <h3>Bench effects</h3>
       <label class="pair">
         Pocket RMS meter

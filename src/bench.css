@@ -107,6 +107,34 @@
 .badges button:hover canvas {
   transform: rotate(2deg) scale(1.08);
 }
+.sticker-book {
+  display: grid;
+  gap: 10px;
+  scroll-margin-top: 12px;
+}
+.sticker-book > .spread {
+  position: sticky;
+  top: 0;
+  background: #1a1d1f;
+  z-index: 1;
+  padding-block: 4px;
+}
+.badges.portraits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.portraits button {
+  min-height: 102px;
+  gap: 3px;
+  font-size: 11px;
+}
+.portraits canvas {
+  width: min(100%, 76px);
+  transform: rotate(-3deg);
+}
+.portraits b {
+  font: 600 10px var(--mono);
+  color: var(--orange);
+}
 .bottom.with-meter {
   gap: 12px;
   min-height: 84px;

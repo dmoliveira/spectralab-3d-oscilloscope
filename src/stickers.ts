@@ -1,10 +1,35 @@
-import type { Sticker } from './appearance'
+import { isPortrait, portraits, type Sticker } from './appearance'
 
 // One print master per design, shared by the sticker picker and the case textures.
 const prints = new Map<Sticker, HTMLCanvasElement>()
+let loading: Promise<void> | undefined
+
+// Decode the sheet only when opening the picker or restoring an illustrated case.
+export function loadPortraits() {
+  if (loading) return loading
+  const sheet = new Image()
+  sheet.src = `${import.meta.env.BASE_URL}stickers.webp`
+  loading = sheet
+    .decode()
+    .then(() => {
+      const size = sheet.naturalWidth / 3
+      for (const [i, name] of portraits.entries()) {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = size
+        const c = canvas.getContext('2d') as CanvasRenderingContext2D
+        c.drawImage(sheet, (i % 3) * size, Math.floor(i / 3) * size, size, size, 0, 0, size, size)
+        prints.set(name, canvas)
+      }
+    })
+    .catch((error) => {
+      loading = undefined
+      throw error
+    })
+  return loading
+}
 export function printSticker(id: Sticker) {
   const cached = prints.get(id)
-  if (cached) return cached
+  if (cached || id === 'None' || isPortrait(id)) return cached
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 240
   const c = canvas.getContext('2d') as CanvasRenderingContext2D
@@ -63,13 +88,15 @@ export function printSticker(id: Sticker) {
   return canvas
 }
 export function applySticker(c: CanvasRenderingContext2D, id: Sticker, x: number, y: number, size: number) {
-  if (id === 'None') return
+  const print = printSticker(id)
+  if (!print) return
   c.save()
   c.translate(x, y)
-  c.rotate(-0.14)
+  c.rotate(isPortrait(id) ? -0.055 : -0.14)
+  c.imageSmoothingQuality = 'high'
   c.shadowColor = '#070c1490'
   c.shadowBlur = 4
   c.shadowOffsetY = 2
-  c.drawImage(printSticker(id), -size / 2, -size / 2, size, size)
+  c.drawImage(print, -size / 2, -size / 2, size, size)
   c.restore()
 }

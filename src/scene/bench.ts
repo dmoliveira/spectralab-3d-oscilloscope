@@ -144,7 +144,7 @@ function rearPlate(sticker: Sticker) {
   c.fillStyle = '#d2c9b3'
   c.fillText('by Diego Marinho', 75, 69)
   c.restore()
-  applySticker(c, sticker, 414, 226, 62)
+  applySticker(c, sticker, 414, 228, 58)
   return c.canvas
 }
 function housing(scene: T.Scene, sticker: Sticker) {

@@ -20,7 +20,8 @@ import { Displays, type View } from './displays'
 import type { Bench, Camera } from './scene/bench'
 import { AudioMonitor } from './audio/listen'
 import { Foley } from './audio/foley'
-import { finishesByName, readAppearance, type Appearance } from './appearance'
+import { finishesByName, isPortrait, readAppearance, type Appearance } from './appearance'
+import { loadPortraits } from './stickers'
 import { shortcut } from './commands'
 import { all, remove, save, type Capture, type RecordEntry } from './io'
 
@@ -196,7 +197,7 @@ export class Lab {
         if (this.lab) this.panel = 'Experiment'
       }
       this.send(true)
-      if (location.pathname.endsWith('/customise.html')) this.open('Customise')
+      if (/\/(customise|stickers)\.html$/.test(location.pathname)) this.open('Customise')
       if (location.pathname.endsWith('/maths.html')) this.open('Visual maths')
     }
     window.addEventListener('hashchange', () => this.link())
@@ -219,6 +220,8 @@ export class Lab {
         import('./scene/bench'),
         document.fonts.load('700 16px "Inter Variable"'),
         document.fonts.load('600 16px "IBM Plex Mono"'),
+        (isPortrait(this.look.front) || isPortrait(this.look.rear)) &&
+          loadPortraits().catch(() => this.notice('Sticker sheet unavailable.')),
       ])
       this.bench = new Bench(
         canvas,

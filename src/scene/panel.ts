@@ -135,7 +135,7 @@ export function plate(finish: Finish, sticker: Sticker) {
   rect(c, 114, 12.8, 42, 12.4, 1.4, dark ? '#10181f' : '#313634')
   text(c, 'OS–8800', 135, 19.4, 7.5, '#eeeee1')
   text(c, 'DUAL CHANNEL  •  DIGITAL OSCILLOSCOPE', 166, 19.6, 5.6, dark ? accent : '#373b36', 'left')
-  applySticker(c, sticker, 328, 17, 26)
+  applySticker(c, sticker, 328, 17, 28)
   print('POWER', 507, 19.5)
   stroke(c, 15, 32, 565, 32, rule, 0.7)
   stroke(c, 15, 33, 565, 33, dark ? '#080d15' : '#fbf6e3')

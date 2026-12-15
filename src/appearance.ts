@@ -3,8 +3,22 @@ import { display } from './state'
 
 export const finishes = ['Classic', 'Midnight', 'Glacier', 'Field kit', 'Ember', 'Orchid'] as const
 export const rooms = ['Workshop', 'Night shift', 'Daylight', 'Blueprint', 'Graphite', 'Aurora'] as const
-export const stickers = ['None', 'Orbit', 'Sunset', 'Bolt', 'Calibrated'] as const
+export const classics = ['None', 'Orbit', 'Sunset', 'Bolt', 'Calibrated'] as const
+// Row-major order on the supplied three-by-three sticker sheet.
+export const portraits = [
+  'Pulse',
+  'Spark',
+  'Phosphor',
+  'Voyager',
+  'Shades',
+  'Pixel',
+  'Swell',
+  'Studio',
+  'Retro',
+] as const
+const stickers = [...classics, ...portraits] as const
 export type Sticker = (typeof stickers)[number]
+export const isPortrait = (id: Sticker) => portraits.some((name) => name === id)
 export type Finish = {
   face: [string, string, string]
   shell: string

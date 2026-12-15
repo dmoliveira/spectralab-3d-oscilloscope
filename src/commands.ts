@@ -52,7 +52,7 @@ export const commands: Command[] = [
   panel('Inspect measurements', 'i', (m) => m.toggle('Inspect')),
   panel('Guided labs', 'l', (m) => m.toggle('Guided labs')),
   panel('Notebook', 'n', (m) => m.toggle('Notebook')),
-  panel('Customise · themes & sound', 't', (m) => m.toggle('Customise')),
+  panel('Customise · themes, stickers & sound', 't', (m) => m.toggle('Customise')),
   panel('Pocket RMS meter', 'v', (m) => m.customise({ meter: !m.look.meter })),
   panel('Guide', 'g', (m) => m.toggle('Guide')),
   ...[-15, 15].map(
