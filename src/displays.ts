@@ -2,11 +2,13 @@ import { clamp, hz, round, time, type Display, type Patch, type Key } from './st
 import type { Reading } from './lessons'
 import { db } from './dsp/analysis'
 import { tau, terms } from './dsp/engine'
+import { afterglow, deflection, Grain, unlit } from './phosphor'
 
 export type View = {
   p: Patch
   fx: Display
   power: boolean
+  charge: number
   run: boolean
   volume: number
   muted: boolean
@@ -214,6 +216,9 @@ export function binPosition(p: Patch, r: Reading, f: number) {
   return p.log ? Math.log(Math.max(f, r.fft.df) / r.fft.df) / Math.log(max / r.fft.df) : f / max
 }
 export class Displays {
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private grain = new Grain()
+  private held = false
   peak = new Float32Array()
   history: Float32Array[] = []
   last = -1
@@ -233,12 +238,17 @@ export class Displays {
   draw(r: Reading, v: View) {
     const { p, fx } = v
     const { fft, stats: s } = r
+    const charge = clamp(v.charge, 0, 1)
+    const plain = fx.clean || this.reduced.matches
+    const height = !charge ? 0 : plain ? 1 : deflection(charge)
+    // Cutting power stops acquisition, but shouldn't light a new HOLD legend.
+    if (v.power) this.held = !v.run
+    if (!charge || this.revision !== r.revision) this.previous.getContext('2d')?.clearRect(0, 0, 1000, 400)
     if (this.revision !== r.revision) {
       this.revision = r.revision
       this.peak = new Float32Array()
       this.history = []
       this.last = -1
-      this.previous.getContext('2d')?.clearRect(0, 0, 1000, 400)
     }
     if ((p.plot === 'Spectrogram' || p.plot === 'Waterfall') && r.index - this.last >= fft.n / 2) {
       const row = new Float32Array(256)
@@ -257,13 +267,19 @@ export class Displays {
       const w = canvas.width / 4,
         col = main ? mint : amber
       c.setTransform(4, 0, 0, 4, 0, 0)
+      if (height < 1) {
+        c.fillStyle = unlit
+        c.fillRect(0, 0, w, 134)
+        if (!height) {
+          if (charge) afterglow(c, w, col, charge)
+          continue
+        }
+        // Keep the trace and its graticule together as the raster contracts.
+        c.translate(0, 67 * (1 - height))
+        c.scale(1, height)
+      }
       c.fillStyle = main ? '#071a18' : '#19160e'
       c.fillRect(0, 0, w, 134)
-      if (!v.power) {
-        c.fillStyle = '#0e1414'
-        c.fillRect(0, 0, w, 134)
-        continue
-      }
       if (!fx.clean) {
         const gradient = c.createRadialGradient(w / 2, 60, 10, w / 2, 65, w * 0.63)
         gradient.addColorStop(0, main ? '#14382e' : '#302312')
@@ -291,7 +307,7 @@ export class Displays {
             trace(c, r.data.b, r, v, amber, 2)
           }
           trace(c, r.data.result, r, v, mint)
-          if (v.run && fx.persistence)
+          if (v.power && v.run && fx.persistence && height === 1)
             this.previous.getContext('2d')?.drawImage(canvas, 36, 64, 1000, 400, 0, 0, 1000, 400)
           if (v.markMode === 'time')
             v.marks.forEach((t, i) => {
@@ -340,6 +356,7 @@ export class Displays {
         glass.addColorStop(1, '#00000015')
         c.fillStyle = glass
         c.fillRect(0, 0, w, 134)
+        this.grain.paint(c, w, fx.noise, v.power && v.run && !plain)
       }
       if (main) {
         const simple = p.mix === 'A' || p.mix === 'B'
@@ -358,7 +375,7 @@ export class Displays {
         )
         label(
           c,
-          !v.run
+          this.held
             ? 'HOLD'
             : r.locked
               ? `TRIG ${p.edge === 'Rising' ? '↑' : '↓'} ${p.trigger.toUpperCase()}`
@@ -393,6 +410,14 @@ export class Displays {
         label(c, p.log ? hz(fft.df) : '0', 20, 125, 5.8, col)
         if (!p.log) label(c, hz(span / 2), 81, 125, 5.8, col, 'center')
         label(c, hz(span), 143, 125, 5.8, col, 'right')
+      }
+      if (charge < 1) {
+        c.setTransform(4, 0, 0, 4, 0, 0)
+        c.globalAlpha = 1 - charge
+        c.fillStyle = unlit
+        c.fillRect(0, 0, w, 134)
+        c.globalAlpha = 1
+        if (!plain) afterglow(c, w, col, charge)
       }
     }
   }

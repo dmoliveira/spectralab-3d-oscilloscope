@@ -195,6 +195,7 @@ export type Display = {
   intensity: number
   focus: number
   persistence: number
+  noise: number
   hold: boolean
 }
 export const display: Display = {
@@ -203,6 +204,7 @@ export const display: Display = {
   intensity: 1,
   focus: 1,
   persistence: 0,
+  noise: 0.18,
   hold: false,
 }
 export function readPreset(text: string) {

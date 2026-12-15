@@ -238,6 +238,7 @@ export class Bench {
   motion = 0
   dirty = false
   moving = false
+  orbiting = false
   slowFrames = 0
   lastDrag = 0
   previous = ''
@@ -416,6 +417,7 @@ export class Bench {
   }
   quality(dragging: boolean) {
     const now = performance.now()
+    this.orbiting = dragging
     if (!dragging) {
       this.slowFrames = 0
       this.lastDrag = 0

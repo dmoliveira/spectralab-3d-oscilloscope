@@ -35,7 +35,11 @@ export type Section = 'A' | 'B' | 'Scope' | 'FFT' | 'Display'
 export class Lab {
   p = initial()
   fx = { ...display }
+  reduced = matchMedia('(prefers-reduced-motion: reduce)')
   power = true
+  charge = 1
+  powerFrame = 0
+  lastPaint = 0
   run = true
   volume = 20
   muted = true
@@ -100,6 +104,7 @@ export class Lab {
       p: this.p,
       fx: this.fx,
       power: this.power,
+      charge: this.charge,
       run: this.run,
       volume: this.volume,
       muted: this.muted,
@@ -149,8 +154,16 @@ export class Lab {
         p.trigger === 'a' &&
         (p.mix === 'A' || (p.a.hz === p.b.hz && p.b.shape === 'Sine')) &&
         !this.fx.persistence
+      const grain =
+        this.fx.noise &&
+        !this.fx.clean &&
+        !this.reduced.matches &&
+        !this.bench?.orbiting &&
+        !document.hidden &&
+        performance.now() - this.lastPaint >= 140
       if (!steady) this.paint()
-      else if (passed !== this.passed || this.panel === 'Inspect') this.refresh()
+      else if (grain) this.draw()
+      if (steady && (passed !== this.passed || this.panel === 'Inspect')) this.refresh()
     }
     this.worker.onerror = () => this.notice('Sample engine unavailable. Reload the laboratory.')
     const media = matchMedia('(max-width: 760px)')
@@ -212,6 +225,7 @@ export class Lab {
           value: (id: string) => ({
             ...this.bench?.project(id),
             camera: this.bench?.camera.position.toArray(),
+            charge: this.charge,
             ...this.bench?.renderer.info.render,
             epoch: this.current?.epoch,
             index: this.current?.index,
@@ -234,10 +248,14 @@ export class Lab {
     }
     this.paint()
   }
-  paint() {
+  draw() {
+    this.lastPaint = performance.now()
     const v = this.view
     if (this.current) this.displays.draw(this.current, v)
     if (!this.fallback) this.bench?.update(v)
+  }
+  paint() {
+    this.draw()
     this.refresh()
   }
   send(reset = false) {
@@ -391,6 +409,7 @@ export class Lab {
   button(id: string) {
     if (id === 'power') {
       this.power = !this.power
+      this.rampPower()
       this.silence()
       this.running(this.power)
       return
@@ -406,6 +425,26 @@ export class Lab {
     if (id === 'trigger')
       this.change({ ...p, trigger: p.trigger === 'a' ? 'b' : p.trigger === 'b' ? 'result' : 'a' })
     if (id === 'mute') void this.audio()
+  }
+  // Switch acquisition immediately. Only the residual energy in the lamps and tubes decays.
+  rampPower() {
+    cancelAnimationFrame(this.powerFrame)
+    const from = this.charge,
+      to = Number(this.power)
+    if (this.reduced.matches || this.fx.clean) {
+      this.charge = to
+      return
+    }
+    const start = performance.now(),
+      duration = this.power ? 780 : 940
+    const tick = (now: number) => {
+      const t = clamp((now - start) / duration, 0, 1)
+      const progress = Math.expm1(-4 * t) / Math.expm1(-4)
+      this.charge = from + (to - from) * progress
+      this.draw()
+      if (t < 1) this.powerFrame = requestAnimationFrame(tick)
+    }
+    this.powerFrame = requestAnimationFrame(tick)
   }
   running(on: boolean) {
     this.run = on && this.power
@@ -439,8 +478,10 @@ export class Lab {
     this.enabling = true
     try {
       await this.monitor.enable(this.worker, () => this.silence())
-      this.muted = false
-      this.running(true)
+      if (this.power && !this.p.sampler && !document.hidden) {
+        this.muted = false
+        this.running(true)
+      }
     } catch {
       this.notice('Audio unavailable. All measurements work muted.')
     }
@@ -451,6 +492,8 @@ export class Lab {
     this.end()
     this.silence()
     this.power = true
+    cancelAnimationFrame(this.powerFrame)
+    this.charge = 1
     this.mathsOrigin = undefined
     this.id = id
     this.p = p
@@ -531,7 +574,7 @@ export class Lab {
     }
   }
   take() {
-    if (!this.current || this.capturing) return
+    if (!this.power || !this.current || this.capturing) return
     this.capturing = true
     this.running(false)
     this.worker.postMessage({ kind: 'capture' })
