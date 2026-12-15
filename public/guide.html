@@ -64,6 +64,10 @@
   <h2 id="analysis">Measure on a larger screen</h2>
   <p>Choose <a href="./analysis.html">Analysis</a> or press <code>W</code>. Resize the split with the slider or expand one screen. Use the workspace menu for Mathematics or Learning. Return to Bench to recover the same camera. Switching layouts keeps paused samples and cursors.</p>
   <p><strong>Auto Set</strong> fits the time and amplitude scales, centres the trace and chooses a trigger. It can also increase the record length and widen the spectrum. Open Controls → Scope → Auto Set locks to keep selected settings, or choose Locked in FFT. Undo reverses the adjustment.</p>
+  <h3>Trigger a sweep</h3>
+  <p>In Controls → Scope, choose the source, edge and level. <strong>Holdoff</strong> sets the shortest time between accepted edges. Try a 100 Hz sine with <code>100ms</code> holdoff: only one rising edge in ten can trigger.</p>
+  <p><strong>Auto</strong> runs freely without a crossing. <strong>Normal</strong> holds the last triggered trace while it waits. Before the first trigger you see a preview. <strong>Single</strong> waits for the first new edge, finishes the sweep and pauses. Press Run for another sweep.</p>
+  <p>Inspect and the pocket meter measure the result after mixing and filtering. Both use the most recent ten divisions of time, with a minimum of 100 ms. A held trace can be older. Try a 1 Hz sine at 1 s/div: the readings now cover ten cycles. A rate needs two rising crossings of the mean. With noise or several tones, a crossing rate need not be a tone frequency.</p>
   <h3>Find a hidden frequency</h3>
   <ol>
     <li>In Analysis, choose <strong>Try a signal… → Hidden peak</strong>. If you resumed a guided exercise, choose Leave lab first. The generator is set to 1,132.18 Hz. The amber display ends at 1 kHz. What would you expect to see?</li>
@@ -75,7 +79,7 @@
   <p>Amplitude dB uses 1 normalised unit peak as its reference. Power spectral density (PSD) measures power per hertz, referenced to 1 u²/Hz. A longer record narrows the spacing between bins. Zooming changes the ruler only.</p>
   <h3>Measure one cycle</h3>
   <p>Choose Between bins, pause and open Inspect. Drag the time cursors, or type <code>0</code> and <code>1ms</code> from the left edge. The difference Δt is 1 ms. Its reciprocal is 1 kHz. It tells you the frequency only if the gap is one complete cycle. Coincident cursors have no reciprocal.</p>
-  <p>Snap to a sample, peak, trough or zero crossing. Try <strong>Mark one period</strong> for a steady tone, then open Sample magnifier to see the neighbouring points. Time cursors compare the two nearest sample values. Choose Amplitude for two independent horizontal levels.</p>
+  <p>Snap to a sample, peak, trough or zero crossing. <strong>Mark one period</strong> pauses on two consecutive rising crossings of the mean. Time cursors show Δy along the line between samples. The nearest raw points, shown separately, can differ even when Δy is zero. Open Sample magnifier to see why. Choose Amplitude for two independent horizontal levels.</p>
   <p><strong>Read the view label.</strong> Live signal shows the measured path. XY compares A and B before filtering. A mathematical demonstration has its own visual clock. For example, Phasors illustrates a sine sum even when the analyser measures a filtered product. Use the offered switch to change the signal to a matching sum, or drag the unit circle to explore sine and cosine without editing the signal.</p>
   <h2 id="shortcuts">Shortcuts and customisation</h2>
   <p>Press <code>?</code> or <code>Ctrl/⌘ K</code> outside an input to search the command list. Use ↑ ↓ and Enter, or click a command. Hold Shift while running a command to keep the list open. Escape dismisses the list.</p>
@@ -119,7 +123,8 @@
   <h3>Why is a 440 Hz peak labelled 439.45 Hz?</h3>
   <p>At 48 kHz, an 8,192-sample transform tests frequencies spaced by 48,000 / 8,192 = 5.859375 Hz. Bin 75 sits at 439.453125 Hz. This is a bin centre, not a change in generator pitch. Try 375 Hz, a rectangular window and N = 4,096. Save the plot. Change to 380 Hz, then switch to Hann. Compare distant leakage and peak width.</p>
   <h3>Take evidence with you</h3>
-  <p>Capture pauses and opens Notebook. Export CSV and Metadata together; export WAV for unscaled floating-point audio. Notebook saves named snapshots and notes locally. A shared link or JSON file restarts the settings. It omits notes, recorded samples and sound permission. Download Markdown separately to keep predictions and conclusions. Deleting site data removes local work.</p>
+  <p><strong>Capture</strong> pauses and opens Notebook. Choose <strong>Visible trace CSV</strong> for the sweep on screen, including the points needed to draw its edges. Choose <strong>CSV</strong> for the most recent analysis samples, or WAV for the same unscaled result. <strong>Metadata</strong> records the trigger and exact ranges for both CSV files.</p>
+  <p>Notebook saves named snapshots and notes locally. A shared link or JSON file restarts the settings. It omits notes, recorded samples and sound permission. Download Markdown separately to keep predictions and conclusions. Deleting site data removes local work.</p>
   <h2 id="teachers">Teaching routes</h2>
   <p><strong>10 minutes:</strong> prediction (1), cancellation (3), beats (3), explain a before/after pair (3).</p>
   <p><strong>30 minutes:</strong> period (5), phase (8), beat spectrum (12), reflection (5). Ask each pair to connect degrees, seconds and frequency.</p>

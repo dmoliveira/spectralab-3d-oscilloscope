@@ -20,7 +20,7 @@ Isolate the SwiftShader bottleneck during a drag. Compare fewer triangles on the
 
 ## Backlog
 
-1. M3 quality: real Safari and touch usability, zoom/contrast audit, timed audio and memory soaks, adaptive rendering on software GPUs. Add continuous frequency automation across parameter changes, a labelled FFT-refill transition, holdoff across independent frames and indexed sample replay with checksum. Improve phase projections for non-sine signals. Add precision controls for individual Fourier terms.
+1. M3 quality: real Safari and touch usability, zoom/contrast audit, timed audio and memory soaks, adaptive rendering on software GPUs. Add continuous frequency automation across parameter changes, a labelled FFT-refill transition and indexed sample replay with checksum. Improve phase projections for non-sine signals. Add precision controls for individual Fourier terms.
 2. M4 analysis studio: editable DFT winding vectors and inverse synthesis, calibrated STFT history and reconstruction, patch cables, stable cascades, Bode views, FIR, padded convolution, correlation, extra analytic/noise sources, bounded expression editor and seeded challenges.
 3. M5 extended laboratory: quantisation/dither, standing waves and resonance, analogue/digital communications, wavelets, Hilbert/Laplace/Z transforms, estimation, optional microphone, local audio files, MIDI and presentation mode.
 4. M6 research studio: Mel and MFCC inspection, real/complex baselines and documented optional learned models. Require independent numerical fixtures, training data provenance and transparent comparison metrics before exposing controls.
