@@ -73,6 +73,7 @@ export class Lab {
   speed = 0
   angle = 0
   rotation = 35
+  mathsOrigin?: Patch
   worker!: Worker
   bench?: Bench
   displays!: Displays
@@ -86,6 +87,9 @@ export class Lab {
   animation = 0
   get lab() {
     return labs[this.id]
+  }
+  get hasProjection() {
+    return ['Phasors', 'Helix', 'Unit circle', 'Harmonic stack'].includes(this.p.plot)
   }
   get current() {
     return this.frame?.revision === this.revision ? this.frame : undefined
@@ -291,6 +295,10 @@ export class Lab {
     if (panel) this.intro = false
     if (panel !== 'Controls') this.selected = undefined
     if (panel === 'Notebook') void this.list()
+    if (panel === 'Visual maths') {
+      this.mathsOrigin ??= this.p
+      this.tab = 'Scope'
+    }
     this.paint()
   }
   move(camera: Camera) {
@@ -301,6 +309,8 @@ export class Lab {
   }
   change(p: Patch) {
     if (JSON.stringify(this.p) === JSON.stringify(p)) return
+    if (this.p.sampler !== p.sampler) this.silence()
+    if (this.p.plot !== p.plot) this.resetProjection()
     if (!this.start) this.record(this.p)
     this.p = p
     this.send()
@@ -332,6 +342,8 @@ export class Lab {
     const p = (redo ? this.future : this.history).pop()
     if (p) {
       ;(redo ? this.history : this.future).push(this.p)
+      if (this.p.sampler !== p.sampler) this.silence()
+      if (this.p.plot !== p.plot) this.resetProjection()
       this.p = p
       this.send()
       this.persist()
@@ -439,6 +451,7 @@ export class Lab {
     this.end()
     this.silence()
     this.power = true
+    this.mathsOrigin = undefined
     this.id = id
     this.p = p
     this.history = []
@@ -455,8 +468,7 @@ export class Lab {
     this.panel = this.lab ? 'Experiment' : undefined
     this.move('Bench view')
     this.tab = id === 7 ? 'Spectrum' : 'Scope'
-    this.angle = 0
-    this.animate(0)
+    this.resetProjection()
     this.running(true)
     this.send(true)
     this.persist()
@@ -470,6 +482,7 @@ export class Lab {
     this.load(preset(id), id)
   }
   beats() {
+    this.mathsOrigin = undefined
     const p = { ...this.p, b: { ...this.p.b, hz: 442 }, time: 0.3 }
     this.id = 5
     this.prediction = ''
@@ -477,6 +490,16 @@ export class Lab {
     this.revealed = false
     this.change(p)
     this.open('Experiment')
+  }
+  resetProjection() {
+    this.animate(0)
+    this.angle = 0
+    this.rotation = 35
+  }
+  stepProjection(degrees: number) {
+    this.animate(0)
+    this.angle = (this.angle + degrees + 360) % 360
+    this.paint()
   }
   animate(speed: number) {
     this.speed = speed

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import { Minus, Plus, RotateCcw } from 'lucide-preact'
 import { lab as m, type Section } from './lab'
 import {
@@ -25,6 +25,9 @@ import {
 } from './state'
 import { terms } from './dsp/engine'
 import { db } from './dsp/analysis'
+import { preset } from './lessons'
+import { equations, sourceEquation } from './maths'
+import './maths.css'
 
 export function Tabs<T extends string>({
   choices,
@@ -395,10 +398,7 @@ export function Controls() {
             choices={[0, 1000, 2000]}
             show={(n) => (n ? hz(n) : 'Off')}
             current={p.sampler}
-            change={(sampler) => {
-              m.silence()
-              change({ sampler })
-            }}
+            change={(sampler) => change({ sampler })}
           />
           {!p.sampler && (
             <>
@@ -564,33 +564,92 @@ export function Inspect() {
     </>
   )
 }
+const captions: Record<Patch['plot'], string> = {
+  Scope: 'Vertical displacement is amplitude. Time runs to the right.',
+  XY: 'A is horizontal and B is vertical. Both use the same clock and equal scaling.',
+  'Unit circle': 'One turn is 2π radians. A’s phase sets the angle θ. Horizontal = cos θ; vertical = sin θ.',
+  Phasors: 'The arrows model two sines using the channel peaks and phases. The mint arrow shows their sum.',
+  Helix: 'Time runs along the coil. Rotate towards 0° to see the sine wave from the side.',
+  'Harmonic stack': 'Up to nine odd harmonics in depth. The front trace sums all terms below Nyquist.',
+  Spectrogram: 'Time →, frequency ↑. Dark to gold: −85 to 0 dB. The last 100 displayed spectra are retained.',
+  Waterfall: 'Frequency →, level in dB ↑. Newer spectra appear towards the front.',
+}
+
+function resetView() {
+  m.resetProjection()
+  m.paint()
+}
+
+function showMaths(p: Patch) {
+  m.tab = 'Scope'
+  m.change(p)
+  resetView()
+}
+
 export function Maths() {
-  const p = m.p
-  const captions: Record<Patch['plot'], string> = {
-    Scope: 'Vertical displacement is amplitude. Time runs to the right.',
-    XY: 'A is horizontal and B is vertical. Both use the same clock and equal scaling.',
-    'Unit circle':
-      'One turn is 2π radians. Horizontal = cosine; vertical = sine. Turn the projection to see the trace move.',
-    Phasors:
-      'Add the two sine vectors head to tail. The mint arrow is their sum; its vertical projection is the instantaneous value.',
-    Helix: 'Time runs along the coil. Rotate from the side view towards the end to see a sine become a circle.',
-    'Harmonic stack': 'Up to nine odd harmonics in depth; the front line sums all effective terms.',
-    Spectrogram: 'Time →, frequency ↑. Dark to gold: −85 to 0 dB. The last 100 displayed spectra are retained.',
-    Waterfall: 'Frequency →, amplitude ↑, newer frames towards the front. Each slice is a displayed spectrum.',
-  }
+  const { p, mathsOrigin } = m
+  const { active, canRestore } = useMemo(() => {
+    const current = JSON.stringify(p)
+    return {
+      active: equations.find((e) => JSON.stringify(e.patch) === current),
+      canRestore: mathsOrigin && JSON.stringify(mathsOrigin) !== current,
+    }
+  }, [p, mathsOrigin])
+  const fs = p.sampler || m.current?.fs || 48000
   const theta = (p.a.phase + m.angle) % 360
+  const radians = (theta * Math.PI) / 180
   return (
     <>
-      <Select
-        name="Main display"
-        choices={plots}
-        current={p.plot}
-        change={(plot) => {
-          if (plot === 'Harmonic stack') m.change({ ...presetSquare(), plot })
-          else change({ plot })
-        }}
-      />
-      <p>{captions[p.plot]}</p>
+      <div class="maths-grid maths-actions">
+        <button
+          aria-label="Reset to defaults"
+          aria-describedby="maths-defaults"
+          onClick={() => showMaths(m.lab ? preset(m.id) : initial())}
+        >
+          <span>
+            <RotateCcw /> Reset to defaults
+          </span>
+          <small id="maths-defaults">{m.lab ? `Lab · ${m.lab.title}` : 'Instrument'}</small>
+        </button>
+        <button
+          aria-label="Restore experiment"
+          aria-describedby="maths-origin"
+          disabled={!canRestore}
+          onClick={() => mathsOrigin && showMaths(mathsOrigin)}
+        >
+          Restore experiment
+          <small id="maths-origin">Before Visual maths</small>
+        </button>
+      </div>
+      <details class="maths-library" open>
+        <summary>
+          Equation presets
+          <small>{active?.name ?? `${equations.length} examples`}</small>
+        </summary>
+        <div class="maths-grid">
+          {equations.map((e, i) => (
+            <button
+              key={e.name}
+              aria-label={e.name}
+              aria-describedby={`maths-equation-${i}`}
+              aria-pressed={e === active}
+              onClick={() => showMaths(e.patch)}
+            >
+              {e.name}
+              <small id={`maths-equation-${i}`}>{e.formula}</small>
+            </button>
+          ))}
+        </div>
+      </details>
+      <div class="maths-display">
+        <Select
+          name="Main display"
+          choices={plots}
+          current={p.plot}
+          change={(plot) => showMaths({ ...p, plot })}
+        />
+      </div>
+      <p>{active?.hint ?? captions[p.plot]}</p>
       {['Helix', 'Harmonic stack'].includes(p.plot) && (
         <Range
           name={`Rotation ${m.rotation}°`}
@@ -604,67 +663,83 @@ export function Maths() {
           }}
         />
       )}
-      {['Phasors', 'Helix', 'Unit circle', 'Harmonic stack'].includes(p.plot) && (
+      {m.hasProjection && (
         <>
           <p class="reading">
-            A angle: {round(theta, 1)}° · {round((theta * Math.PI) / 180)} rad
+            A angle: {round(theta, 1)}° · {round(radians)} rad
             <br />
-            cos {round(Math.cos((theta * Math.PI) / 180))} · sin {round(Math.sin((theta * Math.PI) / 180))}
+            cos θ = {round(Math.cos(radians))} · sin θ = {round(Math.sin(radians))}
+            {p.plot === 'Phasors' && (
+              <>
+                <br />B angle: {round((p.b.phase + (m.angle * p.b.hz) / p.a.hz) % 360, 1)}°
+              </>
+            )}
           </p>
           <Select
             name="Visual clock"
             current={m.speed}
             choices={[0, 0.25, 0.5, 1]}
             show={(n) => (n ? `${n * 90}°/s` : 'Stopped')}
-            change={(v) => m.animate(v)}
-          />
-          <button
-            onClick={() => {
-              m.animate(0)
-              m.angle = (m.angle + 15) % 360
+            change={(v) => {
+              m.animate(v)
               m.paint()
             }}
-          >
-            Advance 15°
-          </button>
-          <small>Slowed phase illustration. Pitch and measurements stay live.</small>
+          />
+          <div class="row">
+            <button title="Advance angle · ]" onClick={() => m.stepProjection(15)}>
+              Advance 15°
+            </button>
+            <button title="Reset projection · Shift X" onClick={resetView}>
+              Reset view
+            </button>
+          </div>
+          <small>
+            Step back or forward with [ and ]. Shift X stops the visual clock and restores the starting angle
+            and orientation.
+          </small>
         </>
       )}
-      {p.plot === 'Harmonic stack' && <TermControl />}
+      {p.plot === 'Harmonic stack' && (
+        <>
+          <TermControl />
+          {p.a.shape !== 'Fourier square' && (
+            <small>Choose the Fourier square preset to send the illustrated sum to the analyser.</small>
+          )}
+        </>
+      )}
       <h3>Live equations</h3>
-      {(['a', 'b'] as const).map((c) => {
-        const s = p[c],
-          fn = s.shape === 'Sine' ? 'sin' : s.shape === 'Cosine' ? 'cos' : s.shape
-        return (
-          <div class="reading" key={c}>
-            {c.toUpperCase()} ={' '}
-            {s.enabled ? `${s.peak} ${fn}(2π × ${s.hz}t + ${s.phase}°) + ${s.offset}` : 'off'}
-            <br />T = {time(1 / s.hz)} · ω = {round(2 * Math.PI * s.hz, 1)} rad/s
+      <small>
+        Generator time t = n/{fs} s · angles in radians
+        {p.sampler ? ' · teaching sampler (visual only)' : ''}
+      </small>
+      {(['a', 'b'] as const).map((c) => (
+        <div class={`reading maths-${c}`} key={c}>
+          {sourceEquation(p, c, fs).map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      ))}
+      <div class="reading">
+        <strong class="success">Result = {p.filter === 'Bypass' ? p.mix : `${p.filter}(${p.mix})`}</strong>
+        {p.filter !== 'Bypass' && (
+          <div>
+            Cutoff {hz(Math.min(p.cut, fs * 0.499))} · Q {round(p.q)}
           </div>
-        )
-      })}
-      <p>
-        Result: {p.mix} · {p.filter}
-      </p>
-      <Dial id="b.phase" />
-      <button
-        onClick={() => {
-          change({ plot: 'Scope' })
-          m.animate(0)
-        }}
-      >
-        Return to time trace
-      </button>
+        )}
+      </div>
+      {p.a.enabled && p.a.shape !== 'White noise' && <Dial id="a.phase" />}
+      {p.b.enabled && p.b.shape !== 'White noise' && <Dial id="b.phase" />}
+      <div class="row">
+        <button disabled={!m.history.length} onClick={() => m.undo()}>
+          Undo
+        </button>
+        <button disabled={!m.future.length} onClick={() => m.undo(true)}>
+          Redo
+        </button>
+      </div>
+      {p.plot !== 'Scope' && (
+        <button onClick={() => showMaths({ ...p, plot: 'Scope' })}>Return to time trace</button>
+      )}
     </>
   )
-}
-function presetSquare() {
-  const p = initial()
-  p.a.shape = 'Fourier square'
-  p.a.hz = 50
-  p.a.peak = 1
-  p.a.terms = 5
-  p.time = 0.005
-  p.gain = 0.5
-  return p
 }

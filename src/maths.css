@@ -1,0 +1,65 @@
+.maths-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.maths-grid button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.4;
+  font-weight: 610;
+}
+.maths-grid small {
+  font-size: 11.5px;
+  font-weight: 450;
+}
+.maths-actions button {
+  align-items: center;
+  text-align: center;
+  padding-inline: 4px;
+}
+.maths-actions span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--orange);
+}
+.maths-actions svg {
+  width: 14px;
+  height: 14px;
+}
+.maths-library summary {
+  padding: 8px 0;
+  font-weight: 630;
+}
+.maths-library summary small {
+  float: right;
+  font-weight: 500;
+}
+.maths-library button {
+  background: #222629;
+  padding-inline: 7px;
+}
+.maths-library button small {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.maths-library button[aria-pressed="true"] {
+  border-color: var(--orange);
+}
+.maths-library button[aria-pressed="true"] small {
+  color: inherit;
+}
+.maths-display select {
+  width: 58%;
+}
+.maths-a > :first-child {
+  color: #6ddefa;
+}
+.maths-b > :first-child {
+  color: #ffb951;
+}
