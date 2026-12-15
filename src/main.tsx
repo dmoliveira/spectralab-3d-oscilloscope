@@ -80,7 +80,7 @@ function Header() {
           onClick={() => void m.audio()}
         >
           {m.muted ? <VolumeX /> : <Volume2 />}
-          <span>{m.muted ? 'Muted' : 'Sound on'}</span>
+          <span>{m.muted ? (m.foley.enabled ? 'Signal off' : 'Muted') : 'Sound on'}</span>
         </button>
       </div>
     </header>
@@ -141,6 +141,8 @@ function Bar() {
         <div class="group transport">
           <button
             class="run"
+            title={m.power ? 'Run / pause · Space' : 'Power on · P'}
+            data-cue={!m.power || undefined}
             aria-label={m.power ? (m.run ? 'Pause' : 'Run') : 'Power on'}
             onClick={() => (m.power ? m.running(!m.run) : m.button('power'))}
           >
@@ -154,7 +156,13 @@ function Bar() {
             </button>
           )}
           <i />
-          <button aria-label="Capture" title="Capture samples" onClick={() => m.take()}>
+          <button
+            data-cue
+            title="Capture · K"
+            aria-label="Capture"
+            disabled={!m.power || m.capturing}
+            onClick={() => m.take()}
+          >
             <CameraIcon />
           </button>
           <button aria-label="Inspect" title="Inspect measurements" onClick={() => toggle('Inspect')}>

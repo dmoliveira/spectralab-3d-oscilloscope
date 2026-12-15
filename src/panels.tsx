@@ -256,7 +256,9 @@ function Notebook() {
         Export Markdown
       </button>
       <h3>Sample capture</h3>
-      <button onClick={() => m.take()}>Capture &amp; pause</button>
+      <button data-cue disabled={!m.power} onClick={() => m.take()}>
+        Capture &amp; pause
+      </button>
       {cap && (
         <>
           <small>

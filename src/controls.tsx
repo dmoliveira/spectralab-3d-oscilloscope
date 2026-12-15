@@ -432,7 +432,9 @@ export function Controls() {
       {section === 'Display' && (
         <>
           <Dial id="volume" />
-          <button onClick={() => m.button('power')}>{m.power ? 'Standby' : 'Power on'}</button>
+          <button data-cue onClick={() => m.button('power')}>
+            {m.power ? 'Standby' : 'Power on'}
+          </button>
           <Toggle name="Clean precision mode" on={fx.clean} set={(clean) => effect({ clean })} />
           <Toggle name="Grid" on={fx.grid} set={(grid) => effect({ grid })} />
           <Range
@@ -559,7 +561,9 @@ export function Inspect() {
           {hz(k * f.df)} <small>{round(db(f.bins[k]), 2)} dB</small>
         </button>
       ))}
-      <button onClick={() => m.take()}>Capture samples</button>
+      <button data-cue disabled={!m.power} onClick={() => m.take()}>
+        Capture samples
+      </button>
       <button onClick={() => m.open('Visual maths')}>Visual maths</button>
     </>
   )

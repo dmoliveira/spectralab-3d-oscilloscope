@@ -19,6 +19,7 @@ import { check, labs, observation, preset, type Reading } from './lessons'
 import { Displays, type View } from './displays'
 import type { Bench, Camera } from './scene/bench'
 import { AudioMonitor } from './audio/listen'
+import { Foley } from './audio/foley'
 import { all, remove, save, type Capture, type RecordEntry } from './io'
 
 export type Panel =
@@ -83,6 +84,7 @@ export class Lab {
   bench?: Bench
   displays!: Displays
   monitor = new AudioMonitor()
+  foley = new Foley()
   frame?: Reading
   revision = 0
   refresh = () => {}
@@ -190,6 +192,13 @@ export class Lab {
     }
     window.addEventListener('hashchange', () => this.link())
     window.addEventListener('keydown', (e) => this.keys(e))
+    document.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('button:not([data-cue]),summary'))
+        this.foley.play('button')
+    })
+    document.addEventListener('input', (e) => {
+      if (e.target instanceof Element && e.target.matches('select,input[type=range]')) this.foley.play('tick')
+    })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.silence()
     })
@@ -383,6 +392,7 @@ export class Lab {
   }
   dial(key: Key, v: number) {
     if (!Number.isFinite(v)) return
+    if (v !== value(this.p, key, this.volume)) this.foley.play('tick')
     if (key === 'volume') {
       this.volume = clamp(v, 0, 100)
       this.gain()
@@ -423,12 +433,14 @@ export class Lab {
   button(id: string) {
     if (id === 'power') {
       this.power = !this.power
+      this.foley.play(this.power ? 'on' : 'off')
       this.rampPower()
       this.silence()
       this.running(this.power)
       return
     }
     if (!this.power) return
+    this.foley.play('button')
     const p = this.p
     if (id === 'a' || id === 'b') this.change({ ...p, [id]: { ...p[id], enabled: !p[id].enabled } })
     if (id === 'shapeA' || id === 'shapeB') {
@@ -589,6 +601,7 @@ export class Lab {
   }
   take() {
     if (!this.power || !this.current || this.capturing) return
+    this.foley.play('capture')
     this.capturing = true
     this.running(false)
     this.worker.postMessage({ kind: 'capture' })
