@@ -425,6 +425,49 @@ footer button,
 footer a {
   height: 26px;
 }
+.release {
+  font: 600 11px var(--mono);
+  white-space: nowrap;
+}
+.release span {
+  color: var(--muted);
+}
+@container desk (max-width: 970px) {
+  footer div {
+    display: none;
+  }
+  footer {
+    justify-content: flex-end;
+    gap: 15px;
+  }
+  .release {
+    margin-right: auto;
+  }
+}
+@container desk (max-width: 480px) {
+  footer button kbd,
+  .release span {
+    display: none;
+  }
+  footer,
+  footer button,
+  footer a {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .release {
+    margin-right: 0;
+  }
+}
+@container desk (max-width: 345px) {
+  footer button span {
+    display: none;
+  }
+  footer button {
+    justify-content: center;
+    min-width: 28px;
+  }
+}
 .tooltip,
 .toast {
   position: fixed;

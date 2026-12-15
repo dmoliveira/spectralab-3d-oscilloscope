@@ -2,6 +2,7 @@ import { render } from 'preact'
 import { useReducer } from 'preact/hooks'
 import {
   ArrowRight,
+  ArrowUpRight,
   BookOpen,
   Box,
   Camera as CameraIcon,
@@ -30,8 +31,9 @@ import {
   VolumeX,
   Activity as WaveIcon,
 } from 'lucide-preact'
+import { version } from '../package.json'
 import { lab as m } from './lab'
-import { Drawer, support } from './panels'
+import { Drawer, repo, support } from './panels'
 import { cameras } from './commands'
 import { Shortcuts } from './shortcuts'
 import { Meter } from './meter'
@@ -360,13 +362,19 @@ function App() {
                     </>
                   )}
             </div>
+            <span class="release" title="SpectraLab version and build">
+              v{version} <span>· {document.documentElement.dataset.build ?? 'dev'}</span>
+            </span>
+            <a href={repo} target="_blank" rel="noreferrer">
+              GitHub <ArrowUpRight />
+            </a>
             <button
               aria-label="Shortcuts"
               title="Search commands · ? or Ctrl/⌘ K"
               onClick={() => m.showCommands()}
             >
               <Keyboard />
-              Shortcuts <kbd>?</kbd>
+              <span>Shortcuts</span> <kbd>?</kbd>
             </button>
             <a href={support} target="_blank" rel="noreferrer">
               <Heart />

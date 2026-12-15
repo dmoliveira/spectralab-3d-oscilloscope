@@ -22,7 +22,7 @@ import { Customise } from './customise'
 import { Learn } from './learn'
 
 export const support = 'https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00'
-const repo = 'https://github.com/dmoliveira/spectralab-3d-oscilloscope'
+export const repo = 'https://github.com/dmoliveira/spectralab-3d-oscilloscope'
 const num = (i: number) => String(i + 1).padStart(2, '0')
 function Labs() {
   return (
