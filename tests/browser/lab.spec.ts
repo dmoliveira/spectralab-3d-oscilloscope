@@ -21,6 +21,45 @@ async function fallback(p: Page) {
     })
   })
 }
+test.describe('Beginner help without WebGL', () => {
+  test.use({ hasTouch: true })
+  test('tap a screen or use keyboard hints, practise, then return to the same setting', async ({
+    page,
+    browserName,
+  }) => {
+    await fallback(page)
+    await page.setViewportSize({ width: 320, height: 740 })
+    await page.goto('./learn.html')
+    const heading = page.locator('aside h2')
+    await expect(button(page, 'Learn')).toHaveAttribute('aria-pressed', 'true')
+    await page.locator('#scope').tap()
+    await expect(heading).toHaveText('Oscilloscope')
+    await button(page, 'All parts').tap()
+    const entry = button(page, 'A Frequency')
+    // macOS WebKit uses Option-Tab to include buttons in keyboard navigation.
+    const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+    await entry.focus()
+    await entry.press(tab)
+    await expect(button(page, 'A Peak')).toBeFocused()
+    await expect(page.getByRole('tooltip')).toContainText('centre to a crest')
+    await page.keyboard.press(`Shift+${tab}`)
+    await expect(page.getByRole('tooltip')).toContainText('440 Hz')
+    await page.keyboard.press('Enter')
+    await expect(heading).toHaveText('A Frequency')
+    const practice = page.getByRole('slider', { name: 'Practice A Frequency' })
+    await practice.press('End')
+    await expect(practice).toHaveAttribute('aria-valuetext', '880 Hz')
+    expect(await page.locator('.drawerBody').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    await button(page, 'Open channel A controls').tap()
+    await expect(page.getByLabel('A Frequency exact')).toHaveValue('440')
+    const help = button(page, 'Explain A Frequency')
+    await help.tap()
+    await expect(heading).toHaveText('A Frequency')
+    await page.keyboard.press('Escape')
+    await expect(help).toBeFocused()
+  })
+})
+
 test('nested Pages path, muted lesson, undo, sharing, interrupted links and audio', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -265,4 +304,7 @@ test('a returning tab can update a stale shell and reopen the new panels offline
   await expect(page.locator('.portraits canvas')).toHaveCount(9)
   await button(page, 'front sticker: Voyager').click()
   await expect(button(page, 'front sticker: Voyager')).toHaveAttribute('aria-pressed', 'true')
+  await page.goto('./learn.html')
+  await button(page, 'Spectrum analyser').click()
+  await expect(page.locator('aside h2')).toHaveText('Spectrum analyser')
 })
