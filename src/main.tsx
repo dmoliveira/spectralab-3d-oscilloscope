@@ -72,6 +72,7 @@ function Header() {
       </nav>
       <div class="right">
         <button
+          class="customise"
           title="Customise the bench · T"
           aria-label="Customise"
           aria-pressed={m.panel === 'Customise'}
@@ -342,6 +343,20 @@ function App() {
         <div role="status" class={m.message ? 'toast' : ''}>
           {m.message}
         </div>
+        {m.updateReady && !m.message && (
+          <section class="toast update" aria-label="App update">
+            <span>Update ready</span>
+            <button onClick={() => location.reload()}>Reload</button>
+            <button
+              onClick={() => {
+                m.updateReady = false
+                m.refresh()
+              }}
+            >
+              Later
+            </button>
+          </section>
+        )}
         {m.commandsOpen && <Shortcuts />}
       </main>
     </>
@@ -350,7 +365,19 @@ function App() {
 render(<App />, document.getElementById('app') as HTMLElement)
 void m.init()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker
-    .register(`${import.meta.env.BASE_URL}sw.js`)
+  const workers = navigator.serviceWorker
+  workers.addEventListener('message', ({ data }) => {
+    if (data?.type !== 'spectralab:ready') return
+    // Keep a live experiment intact until the user chooses to reload.
+    m.updateReady = data.build !== document.documentElement.dataset.build
+    m.refresh()
+  })
+  workers
+    .register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' })
+    .then((registration) => {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && navigator.onLine) void registration.update().catch(() => {})
+      })
+    })
     .catch(() => m.notice('Offline cache unavailable.'))
 }

@@ -381,6 +381,8 @@ function Guide() {
       <button onClick={() => m.home()}>Home experiment</button>
       <button onClick={() => m.showCommands()}>Keyboard shortcuts</button>
       <button onClick={() => m.open('Customise')}>Customise the bench</button>
+      <button onClick={() => m.open('Visual maths')}>Visual maths presets</button>
+      {document.documentElement.dataset.build && <small>Build {document.documentElement.dataset.build}</small>}
       <a href="guide.html" target="_blank" rel="noreferrer">
         Learner &amp; teacher guide <ArrowUpRight />
       </a>

@@ -214,7 +214,7 @@ export function readPreset(text: string) {
 export function share(p: Patch) {
   const fragment = `#p=${encodeURIComponent(JSON.stringify(p))}`
   if (fragment.length > 8192) throw Error('Download a JSON file instead.')
-  return location.origin + location.pathname + fragment
+  return new URL('./', location.href).href + fragment
 }
 export function fromLink(fragment: string) {
   if (fragment.length > 8192 || !fragment.startsWith('#p=')) throw Error('Invalid link')

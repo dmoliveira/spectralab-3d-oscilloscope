@@ -74,6 +74,7 @@ export class Lab {
   notes = ''
   name = ''
   message = ''
+  updateReady = false
   history: Patch[] = []
   future: Patch[] = []
   start?: Patch
@@ -195,6 +196,8 @@ export class Lab {
         if (this.lab) this.panel = 'Experiment'
       }
       this.send(true)
+      if (location.pathname.endsWith('/customise.html')) this.open('Customise')
+      if (location.pathname.endsWith('/maths.html')) this.open('Visual maths')
     }
     window.addEventListener('hashchange', () => this.link())
     window.addEventListener('keydown', (e) => this.keys(e))

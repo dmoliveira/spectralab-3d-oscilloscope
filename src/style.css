@@ -444,6 +444,24 @@ footer a {
   width: max-content;
   max-width: 90%;
 }
+.toast.update {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 14px;
+  font:
+    500 13px "Inter Variable",
+    sans-serif;
+}
+.update button {
+  min-height: 36px;
+  color: var(--muted);
+}
+.update button:first-of-type {
+  color: var(--orange);
+  font-weight: 700;
+}
 .drawer .bottom {
   height: 64px;
 }
@@ -789,7 +807,7 @@ summary {
   }
 }
 @media (max-width: 1090px) {
-  .right button span,
+  .right button:not(.customise) span,
   footer div {
     display: none;
   }
@@ -828,6 +846,17 @@ summary {
   }
   .shadow {
     bottom: calc(50% - min(50%, 28vw));
+  }
+}
+@media (max-width: 840px) {
+  header {
+    gap: 16px;
+  }
+  .right .customise {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 10px;
+    min-width: 52px;
   }
 }
 @media (max-width: 760px) {
@@ -998,6 +1027,12 @@ summary {
     gap: 11px;
   }
 }
+@media (max-width: 400px) {
+  header {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+}
 @media (max-width: 370px) {
   :root {
     --pad: 7px;
@@ -1007,6 +1042,7 @@ summary {
   }
   .brand {
     font-size: 15px;
+    gap: 4px;
   }
   .brand img {
     width: 23px;
