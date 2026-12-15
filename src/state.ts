@@ -13,6 +13,8 @@ export const shapes = [
 ] as const
 export const mixes = ['A', 'B', 'A+B', 'A−B', 'A×B'] as const
 export const windows = ['Hann', 'Rectangular', 'Hamming', 'Blackman'] as const
+export const bandModes = ['Manual', 'Auto', 'Locked'] as const
+export const spans = [500, 1000, 2000, 5000, 10000, 24000]
 export const plots = [
   'Scope',
   'XY',
@@ -100,11 +102,11 @@ export type Channel = 'a' | 'b'
 export type Key = `${Channel}.${Dial}` | 'time' | 'gain' | 'level' | 'volume'
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 export const round = (n: number, d = 3) => Number(n.toFixed(d))
-export const hz = (n: number) => (n >= 1000 ? `${round(n / 1000, 3)} kHz` : `${round(n, 2)} Hz`)
+export const hz = (n: number) => (round(n, 2) >= 1000 ? `${round(n / 1000, 3)} kHz` : `${round(n, 2)} Hz`)
 export const time = (s: number) =>
-  Math.abs(s) >= 1
+  round(Math.abs(s), 6) >= 1
     ? `${round(s)} s`
-    : Math.abs(s) >= 0.001
+    : round(Math.abs(s), 7) >= 0.001
       ? `${round(s * 1000)} ms`
       : `${round(s * 1e6, 1)} µs`
 const range = (min: number, max: number) => z.number().min(min).max(max)
@@ -122,31 +124,35 @@ const source = z.strictObject({
   seconds: range(0.1, 10),
   terms: z.int().min(1).max(100),
 })
-export const schema = z.strictObject({
-  version: z.literal(1),
-  a: source,
-  b: source,
-  mix: z.enum(mixes),
-  ideal: z.boolean(),
-  time: choice(timeSteps),
-  gain: choice(gains),
-  pan: range(-4, 4),
-  level: range(-4, 4),
-  trigger: z.enum(['a', 'b', 'result']),
-  edge: z.enum(['Rising', 'Falling']),
-  mode: z.enum(['Auto', 'Normal', 'Single']),
-  holdoff: range(0, 1),
-  size: choice(sizes),
-  window: z.enum(windows),
-  log: z.boolean(),
-  scale: z.enum(['dB', 'Peak', 'PSD']),
-  span: choice([500, 1000, 2000, 5000, 10000, 24000]),
-  plot: z.enum(plots),
-  filter: z.enum(filters),
-  cut: range(1, 20000),
-  q: range(0.1, 40),
-  sampler: choice([0, 1000, 2000]),
-})
+export const schema = z
+  .strictObject({
+    version: z.literal(1),
+    a: source,
+    b: source,
+    mix: z.enum(mixes),
+    ideal: z.boolean(),
+    time: choice(timeSteps),
+    gain: choice(gains),
+    pan: range(-4, 4),
+    level: range(-4, 4),
+    trigger: z.enum(['a', 'b', 'result']),
+    edge: z.enum(['Rising', 'Falling']),
+    mode: z.enum(['Auto', 'Normal', 'Single']),
+    holdoff: range(0, 1),
+    size: choice(sizes),
+    window: z.enum(windows),
+    log: z.boolean(),
+    scale: z.enum(['dB', 'Peak', 'PSD']),
+    span: range(1, 24000),
+    lower: range(0, 23999).default(0),
+    bandMode: z.enum(bandModes).default('Manual'),
+    plot: z.enum(plots),
+    filter: z.enum(filters),
+    cut: range(1, 20000),
+    q: range(0.1, 40),
+    sampler: choice([0, 1000, 2000]),
+  })
+  .refine((p) => p.lower < p.span, 'Spectrum limits must be in increasing order.')
 export type Patch = z.infer<typeof schema>
 export type Source = Patch['a']
 export function initial(): Patch {
@@ -182,6 +188,8 @@ export function initial(): Patch {
     log: false,
     scale: 'dB',
     span: 1000,
+    lower: 0,
+    bandMode: 'Manual',
     plot: 'Scope',
     filter: 'Bypass',
     cut: 1000,
@@ -278,6 +286,14 @@ export function normal(key: Key, u: number) {
   const v = clamp(u, 0, 1)
   if (unit === 'Hz') return round(min * (max / min) ** v, 2)
   return round(step * Math.round((min + (max - min) * v) / step))
+}
+export const sensitivity = ['Fine', 'Normal', 'Coarse'] as const
+export type Sensitivity = (typeof sensitivity)[number]
+export function dialTravel(key: Key, speed: Sensitivity, shift: boolean) {
+  // CSS pixels, independent of camera projection and backing-store resolution.
+  // A frequency octave takes 160 px by default; phase keeps its calibrated 2°/px.
+  const normal = spec(key).unit === 'Hz' ? 160 * Math.log2(20000 / 0.1) : 180
+  return normal * (speed === 'Fine' ? 5 : speed === 'Coarse' ? 0.25 : 1) * (shift ? 10 : 1)
 }
 export function adjust(p: Patch, key: Key, v: number): Patch {
   const { min, max } = spec(key)

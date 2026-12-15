@@ -27,6 +27,8 @@ export function measure(x: Float32Array, fs: number) {
   }
   return {
     mean,
+    lo,
+    hi,
     rms: Math.sqrt(sq / x.length),
     ac: Math.sqrt(Math.max(0, sq / x.length - mean * mean)),
     pp: hi - lo,
