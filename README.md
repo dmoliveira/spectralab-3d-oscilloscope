@@ -62,7 +62,7 @@ Each link opens the instrument with a reproducible starting patch. Predict, adju
 
 ## 🎨 Make the bench yours
 
-Open [Customise](https://dmoliveira.github.io/spectralab-3d-oscilloscope/customise.html) (`T`) to mix six instrument skins with six backgrounds. Add a sticker to either face and press `6` to see the signed [rear plate](docs/images/rear.webp). Press `V` for a moving-needle RMS meter. Your choices stay in this browser.
+Open [Customise](https://dmoliveira.github.io/spectralab-3d-oscilloscope/customise.html) (`T`) to mix six instrument skins with six backgrounds. Pick a different [case sticker](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html) for the front and rear from four classics and [nine illustrated designs](public/stickers.webp). Press `6` to see the signed [rear plate](docs/images/rear.webp) or `V` for a moving-needle RMS meter. Your choices stay in this browser.
 
 Try `P` to watch the tubes warm up and fade. Adjust CRT grain or use clean precision mode (`H`). Mechanical sounds (`Shift M`) and the signal monitor (`M`) start off and operate independently.
 
