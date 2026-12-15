@@ -43,6 +43,7 @@ export const commands: Command[] = [
   view('Tilt up', ['arrowup'], (m) => m.bench?.orbit(0, 0.08), true),
   view('Tilt down', ['arrowdown'], (m) => m.bench?.orbit(0, -0.08), true),
   panel('Controls', 'c', (m) => m.toggle('Controls')),
+  panel('Learn · explain instrument parts', 'e', (m) => m.toggle('Learn')),
   panel('Channel A', 'a', openSection('A')),
   panel('Channel B', 'b', openSection('B')),
   panel('Scope & trigger', 's', openSection('Scope')),

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks'
+import { useId, useMemo, useState } from 'preact/hooks'
 import { Minus, Plus, RotateCcw } from 'lucide-preact'
 import { lab as m, type Section } from './lab'
 import {
@@ -27,6 +27,8 @@ import { terms } from './dsp/engine'
 import { db } from './dsp/analysis'
 import { preset } from './lessons'
 import { equations, sourceEquation } from './maths'
+import { PartHelp } from './learn'
+import { isPart, type Part } from './parts'
 import './maths.css'
 
 export function Tabs<T extends string>({
@@ -49,29 +51,36 @@ export function Tabs<T extends string>({
   )
 }
 export function Select<T extends string | number>({
+  part,
   name,
   choices,
   current,
   change,
   show,
 }: {
+  part?: Part
   name: string
   choices: readonly T[]
   current: T
   change: (t: T) => void
   show?: (t: T) => string
 }) {
+  const unique = useId()
+  const id = part ? `entry-${part}` : unique
   return (
-    <label class="pair">
-      {name}
-      <select value={String(current)} onChange={(e) => change(choices[e.currentTarget.selectedIndex])}>
+    <div class="pair">
+      <span class="part-label">
+        <label for={id}>{name}</label>
+        {part && <PartHelp id={part} />}
+      </span>
+      <select id={id} value={String(current)} onChange={(e) => change(choices[e.currentTarget.selectedIndex])}>
         {choices.map((t) => (
           <option key={t} value={String(t)}>
             {show ? show(t) : t}
           </option>
         ))}
       </select>
-    </label>
+    </div>
   )
 }
 export function NumberBox({
@@ -177,12 +186,16 @@ export function Dial({ id }: { id: Key }) {
     edit(undefined)
   }
   return (
-    <div class={`dial ${m.selected === id ? 'selected' : ''}`} title={d.help}>
+    <div class={`dial ${m.selected === id ? 'selected' : ''}`}>
       <div class="row">
-        <label for={`entry-${id}`}>{d.name}</label>
+        <span class="part-label">
+          <label for={`entry-${id}`}>{d.name}</label>
+          {isPart(id) && <PartHelp id={id} />}
+        </span>
         <input
           id={`entry-${id}`}
           aria-label={`${d.name} exact`}
+          title={d.help}
           inputMode="decimal"
           value={draft ?? String(v)}
           onFocus={(e) => e.currentTarget.select()}
@@ -210,6 +223,7 @@ export function Dial({ id }: { id: Key }) {
         </button>
         <input
           aria-label={d.name}
+          title={d.help}
           aria-valuetext={format(id, v)}
           type="range"
           min={0}
@@ -281,6 +295,7 @@ function Source({ ch }: { ch: Channel }) {
         <button onClick={() => change({ [ch]: initial()[ch] })}>Reset {name}</button>
       </div>
       <Select
+        part={ch === 'a' ? 'shapeA' : 'shapeB'}
         name="Waveform"
         choices={shapes}
         current={s.shape}
@@ -332,19 +347,32 @@ export function Controls() {
           m.refresh()
         }}
       />
-      <Select name="Combine" choices={mixes} current={p.mix} change={(mix) => change({ mix })} />
+      <Select part="mix" name="Combine" choices={mixes} current={p.mix} change={(mix) => change({ mix })} />
       {(section === 'A' || section === 'B') && <Source ch={section === 'A' ? 'a' : 'b'} />}
       {section === 'Scope' && (
         <>
-          <Select name="View" choices={plots} current={p.plot} change={(plot) => change({ plot })} />
           <Select
+            part="scope"
+            name="View"
+            choices={plots}
+            current={p.plot}
+            change={(plot) => change({ plot })}
+          />
+          <Select
+            part="time"
             name="Time / div"
             choices={timeSteps}
             current={p.time}
             show={time}
             change={(time) => change({ time })}
           />
-          <Select name="Units / div" choices={gains} current={p.gain} change={(gain) => change({ gain })} />
+          <Select
+            part="gain"
+            name="Units / div"
+            choices={gains}
+            current={p.gain}
+            change={(gain) => change({ gain })}
+          />
           <NumberBox name="Vertical centre" min={-4} max={4} n={p.pan} set={(pan) => change({ pan })} />
           <button
             onClick={() => {
@@ -361,6 +389,7 @@ export function Controls() {
           </button>
           <h3>Trigger</h3>
           <Select
+            part="trigger"
             name="Source"
             choices={['a', 'b', 'result'] as const}
             current={p.trigger}
@@ -394,6 +423,7 @@ export function Controls() {
       {section === 'FFT' && (
         <>
           <Select
+            part="rate"
             name="Teaching sampler"
             choices={[0, 1000, 2000]}
             show={(n) => (n ? hz(n) : 'Off')}

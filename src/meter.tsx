@@ -1,5 +1,6 @@
 import { lab as m } from './lab'
 import { time } from './state'
+import { learnEvents } from './learn'
 
 // Linear 0–1 u movement. The separate numeric readout continues above full scale.
 const scale = Array.from({ length: 21 }, (_, i) => (
@@ -21,6 +22,7 @@ export function Meter() {
       aria-label="Pocket meter · inspect measurements"
       onClick={() => m.toggle('Inspect')}
       title="Result RMS in normalised units · click to inspect"
+      {...learnEvents('meter')}
     >
       <svg viewBox="0 0 130 54" role="img" aria-label="RMS, full scale 1 unit">
         <title>Result RMS</title>
