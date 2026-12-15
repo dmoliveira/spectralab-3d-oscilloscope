@@ -29,6 +29,7 @@ import {
 } from 'lucide-preact'
 import { lab as m } from './lab'
 import { Drawer, support } from './panels'
+import { cameras } from './commands'
 import { Shortcuts } from './shortcuts'
 import { Meter } from './meter'
 import { Tabs } from './controls'
@@ -109,6 +110,7 @@ function Bar() {
           <>
             <button
               class="view"
+              title="Camera views · 0–6"
               aria-expanded={m.cameraMenu}
               aria-label="Camera view"
               onClick={() => {
@@ -122,23 +124,33 @@ function Bar() {
             </button>
             {m.cameraMenu && (
               <div class="menu">
-                {(['Bench view', 'Front', 'Orbit', 'Main CRT', 'Spectrum', 'Controls', 'Rear'] as const).map(
-                  (c) => (
-                    <button key={c} onClick={() => m.move(c)}>
-                      {c}
-                    </button>
-                  ),
-                )}
+                {cameras.map((c, i) => (
+                  <button
+                    key={c}
+                    aria-label={c}
+                    aria-pressed={!m.customCamera && m.camera === c}
+                    onClick={() => m.move(c)}
+                  >
+                    <span>{c}</span>
+                    <kbd>{i}</kbd>
+                  </button>
+                ))}
+                <div class="view-tip">Drag to orbit · R to recentre</div>
               </div>
             )}
             <i />
-            <button title="Zoom out" aria-label="Zoom out" onClick={() => m.bench?.magnify(0.89)}>
+            <button title="Zoom out · −" aria-label="Zoom out" onClick={() => m.bench?.magnify(0.89)}>
               <Minus />
             </button>
-            <button title="Zoom in" aria-label="Zoom in" onClick={() => m.bench?.magnify(1.12)}>
+            <button title="Zoom in · +" aria-label="Zoom in" onClick={() => m.bench?.magnify(1.12)}>
               <Plus />
             </button>
-            <button title="Reset camera" aria-label="Reset camera" onClick={() => m.move('Bench view')}>
+            <button
+              title="Recentre camera · R"
+              aria-label="Reset camera"
+              aria-keyshortcuts="R 0"
+              onClick={() => m.move('Bench view')}
+            >
               <RotateCcw />
             </button>
           </>
@@ -286,7 +298,10 @@ function App() {
             <div>
               {!m.fallback && (
                 <>
-                  <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Drag knobs to adjust
+                  <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Drag knobs to adjust <b>·</b>
+                  <button onClick={() => m.move('Bench view')}>
+                    <kbd>R</kbd> Recentre
+                  </button>
                 </>
               )}
             </div>

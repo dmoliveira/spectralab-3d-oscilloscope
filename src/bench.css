@@ -165,6 +165,23 @@ button.meter {
     padding-block: 6px;
   }
 }
+.menu {
+  min-width: 194px;
+}
+.bar .menu button {
+  justify-content: space-between;
+  padding: 0 9px;
+}
+.bar .menu button span {
+  display: inline;
+}
+.view-tip {
+  color: var(--muted);
+  font-size: 11px;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding: 9px 7px 4px;
+}
 kbd {
   display: inline-block;
   border: 1px solid #ffffff29;
