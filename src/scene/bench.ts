@@ -1,0 +1,567 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { clamp, normal, position, spec, value, type Key } from '../state'
+import type { Displays, View } from '../displays'
+import { buttonFace, buttons, knobs, plate, readouts, screens, surface, text } from './panel'
+
+export type Camera = 'Bench view' | 'Front' | 'Orbit' | 'Main CRT' | 'Spectrum' | 'Controls' | 'Rear'
+export type Actions = {
+  button: (id: string) => void
+  dial: (key: Key, n: number, stage: 'start' | 'drag' | 'end' | 'cancel') => void
+  hover: (key: Key | undefined, x: number, y: number) => void
+  focus: (key: Key) => void
+  camera: (camera: Camera) => void
+  mark: (screen: string, x: number) => void
+}
+const front = 180
+const blank = new T.Vector3()
+const vector = (x: number, y: number, z = 0) => new T.Vector3(x - 290, 150 - y, z + front)
+const paint = (color: string, metalness = 0.12, roughness = 0.55) =>
+  new T.MeshStandardMaterial({ color, roughness, metalness })
+const solid = (color: string) => new T.MeshBasicMaterial({ color })
+const steel = paint('#a9aca7', 0.44, 0.33),
+  black = paint('#242726'),
+  ivory = paint('#ddd7be'),
+  rubber = paint('#131719')
+const enamel = paint('#c4c1b1'),
+  silver = paint('#e1e2da', 0.31, 0.35)
+function box(
+  parent: T.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  r: number,
+  mat: T.Material,
+) {
+  const geo = r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d)
+  const m = new T.Mesh(geo, mat)
+  m.position.set(x, y, z)
+  parent.add(m)
+  return m
+}
+function disc(
+  parent: T.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  mat: T.Material,
+  top = r,
+  n = 48,
+) {
+  const m = new T.Mesh(new T.CylinderGeometry(top, r, h, n), mat)
+  m.rotation.x = Math.PI / 2
+  m.position.set(x, y, z)
+  parent.add(m)
+  return m
+}
+function texture(c: HTMLCanvasElement, dynamic = false) {
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  if (dynamic) {
+    map.minFilter = T.LinearFilter
+    map.generateMipmaps = false
+  } else map.anisotropy = 4
+  return map
+}
+function decal(
+  parent: T.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  canvas: HTMLCanvasElement,
+  dynamic = false,
+  transparent = false,
+) {
+  const map = texture(canvas, dynamic)
+  const mat = new T.MeshBasicMaterial({ map, transparent, depthWrite: !transparent })
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), mat)
+  m.position.copy(vector(x, y, z))
+  parent.add(m)
+  return m
+}
+function screw(parent: T.Object3D, x: number, y: number, z: number, rot = 0) {
+  disc(parent, x, y, z, 3.25, 1, black)
+  disc(parent, x, y, z + 0.7, 2.8, 1.2, steel, 2.1)
+  box(parent, x, y, z + 1.36, 0.65, 3.7, 0.12, 0.05, rubber).rotation.z = rot + 0.7
+}
+// Bake only the static case into material batches. Keep the chassis as a
+// separate ray occluder, and leave the control pivots independent.
+function batchCase(root: T.Group, occluder: T.Mesh) {
+  const batches = new Map<T.Material, T.Mesh[]>()
+  root.updateMatrixWorld()
+  root.traverse((o) => {
+    if (!(o instanceof T.Mesh) || o === occluder || o.material.map) return
+    const batch = batches.get(o.material) ?? []
+    batch.push(o)
+    batches.set(o.material, batch)
+  })
+  for (const [mat, meshes] of batches) {
+    if (meshes.length < 2) continue
+    const parts = meshes.map((m) => {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry
+      return g.applyMatrix4(m.matrixWorld)
+    })
+    const merged = mergeGeometries(parts)
+    root.add(new T.Mesh(merged, mat))
+    for (const m of meshes) {
+      m.removeFromParent()
+      m.geometry.dispose()
+    }
+    for (const geometry of parts) geometry.dispose()
+  }
+}
+function housing(scene: T.Scene) {
+  const obj = new T.Group()
+  scene.add(obj)
+  const body = box(obj, 0, 0, -3, 586, 306, 354, 10, enamel)
+  box(obj, 0, 0, 168, 588, 308, 18, 6, black)
+  box(obj, 0, 0, 173, 586, 306, 13, 5, silver)
+  box(obj, 0, 0, -160, 588, 307, 8, 3, black)
+  box(obj, 0, 0, -169, 588, 307, 14, 4, enamel)
+  for (const side of [-1, 1]) {
+    box(obj, side * 288, 0, 179, 12, 306, 13, 3, steel)
+    box(obj, side * 287, 0, 184, 8, 298, 5, 2, silver)
+    for (const y of [138, -138]) screw(obj, side * 278, y, 181, (side * y) / 200)
+    for (const z of [-118, 132]) {
+      box(obj, side * 222, -157, z, 62, 16, 56, 3, black)
+      box(obj, side * 222, -166, z, 54, 6, 47, 2, rubber)
+    }
+    for (let i = 0; i < 25; i++) {
+      box(obj, side * 293, 62, -127 + i * 7, 0.7, 76, 3, 0, rubber)
+      box(obj, side * 193, 150.1, -127 + i * 7, 78, 0.5, 3, 0, rubber)
+    }
+    for (const z of [147, -141]) {
+      const bolt = new T.Group()
+      obj.add(bolt)
+      bolt.position.set(side * 293, 0, z)
+      bolt.rotation.y = (side * Math.PI) / 2
+      for (const y of [-121, 121]) screw(bolt, 0, y, 0)
+    }
+    const pivot = new T.Group()
+    obj.add(pivot)
+    pivot.position.set(side * 294, -8, 17)
+    pivot.rotation.y = (side * Math.PI) / 2
+    disc(pivot, 0, 0, 5, 23, 14, rubber)
+    disc(pivot, 0, 0, 14, 19, 6, steel)
+    disc(pivot, 0, 0, 18, 13, 4, black)
+    box(obj, side * 304, 74, -18, 10, 193, 24, 4, black).rotation.x = -0.38
+  }
+  box(obj, 0, 161, -53, 614, 16, 27, 5, black)
+  box(obj, 0, 163, -53, 202, 21, 32, 8, rubber)
+  for (let i = -9; i <= 9; i++) box(obj, i * 10, 173, -53, 3, 1.4, 22, 0.6, black)
+  const back = new T.Group()
+  obj.add(back)
+  back.rotation.y = Math.PI
+  box(back, 0, 0, 181, 560, 278, 6, 5, steel)
+  for (let i = 0; i < 18; i++) for (const x of [-166, 166]) box(back, x, 89 - i * 9, 184, 146, 4, 2, 1, rubber)
+  const c = surface(137, 65)
+  c.fillStyle = '#343936'
+  c.fillRect(0, 0, 137, 65)
+  text(c, 'SpectraLab', 68.5, 15, 13, '#ddd9c3')
+  text(c, 'OS–8800   /   SERIES 01', 68.5, 31, 7, '#ddd9c3')
+  text(c, 'DUAL CHANNEL OSCILLOSCOPE', 68.5, 45, 5.5, '#ddd9c3')
+  text(c, 'S/N   SL–0001–AU', 68.5, 55, 5, '#ddd9c3')
+  decal(back, 290, 111, 5, 137, 65, c.canvas)
+  box(back, 0, -55, 189, 62, 41, 12, 4, black)
+  box(back, 0, -55, 196, 48, 31, 6, 4, rubber)
+  for (const x of [-14, 0, 14]) box(back, x, x === 0 ? -49 : -61, 200, 3, 8, 5, 0.5, steel)
+  for (const x of [-262, 262]) for (const y of [-119, 119]) screw(back, x, y, 185)
+  batchCase(obj, body)
+  return body
+}
+function knob(scene: T.Scene, k: (typeof knobs)[number]) {
+  const { x, y, r, key } = k
+  const mount = new T.Group()
+  scene.add(mount)
+  mount.position.copy(vector(x, y, 0))
+  const guide = solid('#ff8437')
+  const light = new T.Mesh(new T.RingGeometry(r + 4.5, r + 5.6, 64), guide)
+  light.position.z = 0.7
+  mount.add(light)
+  light.visible = false
+  const ch = key[1] === '.' ? key[0] : null
+  const collar = ch ? paint(ch === 'a' ? '#139a92' : '#d18b28') : steel
+  disc(mount, 0, 0, 1.2, r + 1.1, 2.1, black)
+  disc(mount, 0, 0, 3, r + 0.6, 2.8, collar, r)
+  const pivot = new T.Group()
+  mount.add(pivot)
+  pivot.name = `${key}.pivot`
+  const shell = ch ? black : ivory
+  const ribs = disc(pivot, 0, 0, 8, r * 0.94, 9, shell, r * 0.9, 96)
+  const pos = ribs.geometry.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    const angle = Math.atan2(pos.getX(i), pos.getZ(i))
+    if (Math.round((angle * 48) / Math.PI) % 2) {
+      pos.setX(i, pos.getX(i) * 0.946)
+      pos.setZ(i, pos.getZ(i) * 0.946)
+    }
+  }
+  ribs.geometry.computeVertexNormals()
+  disc(pivot, 0, 0, 13, r * 0.895, 1.8, shell, r * 0.8)
+  disc(pivot, 0, 0, 14, r * 0.78, 0.8, ch ? paint('#393e3d') : silver, r * 0.74)
+  disc(pivot, 0, 0, 14.45, r * 0.69, 0.45, ch ? paint('#262929') : ivory, r * 0.674)
+  box(pivot, 0, r * 0.56, 14.85, 1.65, r * 0.76, 0.65, 0.26, ch ? solid('#faf1d4') : black)
+  return { pivot, light, k }
+}
+export class Bench {
+  renderer: T.WebGLRenderer
+  scene = new T.Scene()
+  camera = new T.PerspectiveCamera(12.6, 1, 10, 9000)
+  dials: ReturnType<typeof knob>[] = []
+  faces: { id: string; c: CanvasRenderingContext2D; map: T.Texture }[] = []
+  maps: T.Texture[] = []
+  read = surface(580, 300, 3)
+  readMap: T.Texture
+  led = solid('#67ff9b')
+  state!: View
+  mode: Camera = 'Bench view'
+  yaw = 0.251
+  pitch = 0.167
+  zoom = 1
+  target = new T.Vector3(0, 0, 104)
+  width = 0
+  height = 0
+  ray = new T.Raycaster()
+  parts: T.Mesh[] = []
+  motion = 0
+  dirty = false
+  moving = false
+  slowFrames = 0
+  lastDrag = 0
+  previous = ''
+  observer: ResizeObserver
+  constructor(
+    public canvas: HTMLCanvasElement,
+    public displays: Displays,
+    public actions: Actions,
+  ) {
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance',
+    })
+    const scene = this.scene
+    const key = new T.DirectionalLight('#fff1d6', 2.16)
+    key.position.set(-470, 760, 480)
+    scene.add(key)
+    const rim = new T.DirectionalLight('#cee7ff', 1.32)
+    rim.position.set(680, 350, -520)
+    scene.add(rim)
+    scene.add(new T.HemisphereLight('#f9faff', '#bca586', 1.18))
+    const occluder = housing(scene)
+    this.parts.push(occluder)
+    decal(scene, 290, 150, 0, 580, 300, plate().canvas)
+    this.readMap = decal(scene, 290, 150, 0.3, 580, 300, this.read.canvas, false, true).material
+      .map as T.Texture
+    disc(scene, 144, 130.6, 181, 3.6, 1.8, rubber)
+    disc(scene, 144, 130.6, 182, 2.5, 2, this.led, 2.1)
+    for (const { x, y, w, h, id } of screens) {
+      const bezel = new T.Group()
+      scene.add(bezel)
+      bezel.position.copy(vector(x, y))
+      box(bezel, 0, 0, 3, w + 11, h + 11, 8, 3, black)
+      box(bezel, 0, 0, 6, w + 6, h + 6, 5, 2, paint('#101616'))
+      box(bezel, 0, 0, 8, w + 2, h + 2, 2, 1, rubber)
+      const screen = decal(scene, x, y, 9.1, w, h, id === 'scope' ? displays.scope : displays.spectrum, true)
+      screen.name = id
+      this.parts.push(screen)
+      this.maps.push(screen.material.map as T.Texture)
+      const glass = new T.Mesh(
+        new T.PlaneGeometry(w, h),
+        new T.MeshPhongMaterial({
+          color: 0x25302d,
+          transparent: true,
+          opacity: 0.044,
+          shininess: 36,
+          specular: 0xe5fff9,
+        }),
+      )
+      glass.position.z = 9.4
+      bezel.add(glass)
+    }
+    for (const k of knobs) {
+      this.dials.push(knob(scene, k))
+      const hit = new T.Mesh(new T.CircleGeometry(k.r + 4, 24))
+      hit.position.copy(vector(k.x, k.y, 14))
+      hit.name = k.key
+      hit.visible = false
+      scene.add(hit)
+      this.parts.push(hit)
+    }
+    for (const b of buttons) {
+      const obj = box(scene, b.x - 290, 150 - b.y, 3, b.w + 0.7, b.h + 0.7, 6.2, 1.6, black)
+      const c = surface(b.w, b.h, 6)
+      const face = decal(scene, b.x, b.y, 6.2, b.w, b.h, c.canvas)
+      this.faces.push({ id: b.id, c, map: face.material.map as T.Texture })
+      face.name = obj.name = b.id
+      this.parts.push(face, obj)
+    }
+    this.observer = new ResizeObserver(() => this.resize())
+    this.observer.observe(canvas)
+    this.resize()
+    this.interaction()
+  }
+  resize() {
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight
+    if (!w || !h) return
+    this.width = w
+    this.height = h
+    this.renderer.setPixelRatio(this.moving ? 0.56 : Math.min(2, Math.max(1, devicePixelRatio)))
+    this.renderer.setSize(w, h, false)
+    this.render()
+  }
+  render() {
+    if (this.dirty) return
+    this.dirty = true
+    requestAnimationFrame(() => {
+      this.dirty = false
+      if (!this.width || !this.canvas.clientWidth) return
+      const cam = this.camera
+      cam.aspect = this.width / this.height
+      const d = Math.max(361, 660 / cam.aspect) / (0.221 * this.zoom) + 76
+      cam.position.setFromSphericalCoords(d, Math.PI / 2 - this.pitch, this.yaw).add(this.target)
+      cam.lookAt(this.target)
+      cam.updateProjectionMatrix()
+      this.renderer.render(this.scene, cam)
+    })
+  }
+  update(v: View) {
+    this.state = v
+    const serial = JSON.stringify([v.p, v.run, v.volume, v.muted, v.highlight, v.power])
+    if (serial !== this.previous) {
+      this.previous = serial
+      for (const { pivot, k, light } of this.dials) {
+        pivot.rotation.z = (0.5 - position(k.key, value(v.p, k.key, v.volume))) * Math.PI * 1.5
+        light.visible = v.highlight === k.key
+      }
+      readouts(this.read, v)
+      this.readMap.needsUpdate = true
+      this.led.color.set(!v.power ? '#394038' : v.run ? '#57ff83' : '#ffac50')
+      for (const f of this.faces) {
+        buttonFace(f.c, f.id, v)
+        f.map.needsUpdate = true
+      }
+    }
+    for (const m of this.maps) m.needsUpdate = true
+    this.render()
+  }
+  move(mode: Camera) {
+    this.mode = mode
+    const ticket = ++this.motion,
+      now = performance.now()
+    const { yaw, pitch, zoom } = this,
+      old = this.target.clone()
+    let a = 0,
+      b = 0,
+      z = 1,
+      to = new T.Vector3(0, 0, 104)
+    if (mode === 'Bench view') {
+      a = 0.251
+      b = 0.167
+    }
+    if (mode === 'Orbit') {
+      a = 0.64
+      b = 0.27
+      z = 0.82
+      to = blank
+    }
+    if (mode === 'Rear') {
+      a = Math.PI
+      to = new T.Vector3(0, 0, -88)
+    }
+    if (mode === 'Main CRT') {
+      z = 2.45
+      to = vector(157, 119)
+    }
+    if (mode === 'Spectrum') {
+      z = 2.66
+      to = vector(377, 119)
+    }
+    if (mode === 'Controls') {
+      z = 1.58
+      to = vector(225, 242)
+    }
+    const step = (t: number) => {
+      if (ticket !== this.motion) return
+      const f = matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 1
+        : 1 - (1 - clamp((t - now) / 340, 0, 1)) ** 3
+      this.yaw = yaw + Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)) * f
+      this.pitch = pitch + (b - pitch) * f
+      this.zoom = zoom + (z - zoom) * f
+      this.target.lerpVectors(old, to, f)
+      this.render()
+      if (f < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+  magnify(factor: number) {
+    ++this.motion
+    this.zoom = clamp(this.zoom * factor, 0.65, 3.6)
+    this.render()
+  }
+  quality(dragging: boolean) {
+    const now = performance.now()
+    if (!dragging) {
+      this.slowFrames = 0
+      this.lastDrag = 0
+      if (this.moving) {
+        this.moving = false
+        this.resize()
+      }
+      return
+    }
+    if (this.lastDrag && now - this.lastDrag > 42) this.slowFrames++
+    this.lastDrag = now
+    if (!this.moving && this.slowFrames >= 3) {
+      this.moving = true
+      this.resize()
+    }
+  }
+  project(id: string) {
+    const part = this.parts.find((m) => m.name === id)
+    if (!part) return
+    const p = part.position.clone().project(this.camera)
+    const rect = this.canvas.getBoundingClientRect()
+    return {
+      x: rect.x + ((p.x + 1) * rect.width) / 2,
+      y: rect.y + ((1 - p.y) * rect.height) / 2,
+      angle: this.dials.find((d) => d.k.key === id)?.pivot.rotation.z,
+    }
+  }
+  pick(e: PointerEvent | MouseEvent) {
+    const rect = this.canvas.getBoundingClientRect()
+    this.ray.setFromCamera(
+      new T.Vector2(((e.clientX - rect.x) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.y) / rect.height) * 2),
+      this.camera,
+    )
+    const hit = this.ray.intersectObjects(this.parts, false)[0]
+    return { id: hit?.object.name || '', u: hit?.uv?.x ?? 0 }
+  }
+  interaction() {
+    const { canvas, actions } = this
+    let drag:
+      | {
+          pointer: number
+          x: number
+          y: number
+          startY: number
+          id: string
+          key?: Key
+          u: number
+          shift: boolean
+          moved: boolean
+          orig: number
+        }
+      | undefined
+    const isDial = (id: string): id is Key => knobs.some((k) => k.key === id)
+    canvas.onpointerdown = (e) => {
+      if (drag || e.button !== 0) return
+      ++this.motion
+      const { id } = this.pick(e),
+        key = isDial(id) ? id : undefined
+      const orig = key ? value(this.state.p, key, this.state.volume) : 0
+      drag = {
+        pointer: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        startY: e.clientY,
+        id,
+        key,
+        u: key ? position(key, orig) : 0,
+        shift: e.shiftKey,
+        moved: false,
+        orig,
+      }
+      canvas.setPointerCapture(e.pointerId)
+      if (key) actions.dial(key, orig, 'start')
+    }
+    canvas.onpointermove = (e) => {
+      if (!drag) {
+        const { id } = this.pick(e)
+        canvas.style.cursor = isDial(id) ? 'ns-resize' : id ? 'pointer' : 'grab'
+        actions.hover(isDial(id) ? id : undefined, e.clientX, e.clientY)
+        return
+      }
+      if (e.pointerId !== drag.pointer) return
+      const d = drag,
+        dx = e.clientX - d.x,
+        dy = e.clientY - d.y
+      if (!d.moved && Math.hypot(dx, dy) < 2) return
+      d.moved = true
+      if (d.key) {
+        if (d.shift !== e.shiftKey) {
+          d.u += (d.startY - d.y) / (d.shift ? 1800 : 180)
+          d.startY = d.y
+          d.shift = e.shiftKey
+        }
+        const n = normal(d.key, d.u + (d.startY - e.clientY) / (d.shift ? 1800 : 180))
+        actions.dial(d.key, n, 'drag')
+        actions.hover(d.key, e.clientX, e.clientY)
+      } else {
+        this.quality(true)
+        this.yaw -= dx * 0.007
+        this.pitch = clamp(this.pitch + dy * 0.006, -0.04, 1.15)
+        this.render()
+        canvas.style.cursor = 'grabbing'
+      }
+      d.x = e.clientX
+      d.y = e.clientY
+    }
+    canvas.onpointerup = (e) => {
+      if (!drag || drag.pointer !== e.pointerId) return
+      const d = drag
+      drag = undefined
+      this.quality(false)
+      if (d.key) {
+        actions.dial(d.key, d.orig, 'end')
+        if (!d.moved) actions.focus(d.key)
+      } else if (!d.moved && d.id) {
+        if (['scope', 'spectrum'].includes(d.id)) actions.mark(d.id, this.pick(e).u)
+        else actions.button(d.id)
+      }
+      canvas.releasePointerCapture(e.pointerId)
+      actions.hover(undefined, 0, 0)
+    }
+    const cancel = () => {
+      if (!drag) return
+      const d = drag
+      drag = undefined
+      this.quality(false)
+      if (d.key) actions.dial(d.key, d.orig, 'cancel')
+      if (canvas.hasPointerCapture(d.pointer)) canvas.releasePointerCapture(d.pointer)
+      actions.hover(undefined, 0, 0)
+    }
+    canvas.onpointercancel = canvas.onlostpointercapture = cancel
+    window.addEventListener('blur', cancel)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') cancel()
+    })
+    canvas.onpointerleave = () => {
+      if (!drag) actions.hover(undefined, 0, 0)
+    }
+    canvas.ondblclick = (e) => {
+      const { id } = this.pick(e)
+      if (id === 'scope' || id === 'spectrum') actions.camera(id === 'scope' ? 'Main CRT' : 'Spectrum')
+      if (isDial(id)) {
+        actions.dial(id, spec(id).initial, 'start')
+        actions.dial(id, spec(id).initial, 'drag')
+        actions.dial(id, 0, 'end')
+      }
+    }
+    canvas.onwheel = (e) => {
+      e.preventDefault()
+      this.magnify(Math.exp(clamp(-e.deltaY * 0.001, -0.17, 0.17)))
+    }
+  }
+}

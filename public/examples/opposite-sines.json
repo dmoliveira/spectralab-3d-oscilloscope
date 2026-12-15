@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "a": {"enabled":true,"shape":"Sine","hz":440,"peak":0.4,"phase":0,"offset":0,"duty":50,"seed":17,"endHz":880,"seconds":2,"terms":1},
+  "b": {"enabled":true,"shape":"Sine","hz":440,"peak":0.4,"phase":180,"offset":0,"duty":50,"seed":23,"endHz":880,"seconds":2,"terms":1},
+  "mix":"A+B","ideal":false,"time":0.0005,"gain":0.25,"pan":0,"level":0,
+  "trigger":"a","edge":"Rising","mode":"Auto","holdoff":0,
+  "size":8192,"window":"Hann","log":false,"scale":"dB","span":1000,
+  "plot":"Scope","filter":"Bypass","cut":1000,"q":0.7071067811865476,"sampler":0
+}

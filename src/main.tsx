@@ -1,0 +1,305 @@
+import { render } from 'preact'
+import { useReducer } from 'preact/hooks'
+import {
+  ArrowRight,
+  BookOpen,
+  Box,
+  Camera as CameraIcon,
+  ChevronDown,
+  CircleHelp,
+  FlaskConical,
+  Heart,
+  Keyboard,
+  Maximize,
+  Minus,
+  Mouse,
+  NotebookPen,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  ScanLine,
+  Share2,
+  SlidersHorizontal,
+  StepForward,
+  Volume2,
+  VolumeX,
+  Activity as WaveIcon,
+} from 'lucide-preact'
+import { lab as m, type Panel } from './lab'
+import { Drawer, support } from './panels'
+import { Tabs } from './controls'
+import { format, spec, value } from './state'
+import '@fontsource/ibm-plex-mono/latin-600.css'
+import './style.css'
+
+const toggle = (p: Panel) => m.open(m.panel === p ? undefined : p)
+function Header() {
+  const inLab = m.panel === 'Experiment' || m.panel === 'Guided labs'
+  return (
+    <header>
+      <button class="brand" onClick={() => m.home()} aria-label="SpectraLab home experiment">
+        <img src="mark.svg" alt="" />
+        SpectraLab
+      </button>
+      <nav aria-label="Laboratory">
+        <button aria-current={!inLab && m.panel !== 'Notebook' ? 'page' : undefined} onClick={() => m.open()}>
+          <WaveIcon />
+          <span>Instrument</span>
+        </button>
+        <button
+          aria-label="Guided labs"
+          aria-current={inLab ? 'page' : undefined}
+          onClick={() => toggle('Guided labs')}
+        >
+          <BookOpen />
+          <span>Guided labs</span>
+        </button>
+        <button
+          aria-label="Notebook"
+          aria-current={m.panel === 'Notebook' ? 'page' : undefined}
+          onClick={() => toggle('Notebook')}
+        >
+          <NotebookPen />
+          <span>Notebook</span>
+        </button>
+      </nav>
+      <div class="right">
+        <button title="Guide" aria-label="Guide" onClick={() => toggle('Guide')}>
+          <CircleHelp />
+          <span>Guide</span>
+        </button>
+        <button title="Share" aria-label="Share" onClick={() => toggle('Share')}>
+          <Share2 />
+          <span>Share</span>
+        </button>
+        <i />
+        <button
+          class={`audio ${m.muted ? '' : 'listening'}`}
+          aria-label={m.muted ? 'Enable audio' : 'Mute audio'}
+          onClick={() => void m.audio()}
+        >
+          {m.muted ? <VolumeX /> : <Volume2 />}
+          <span>{m.muted ? 'Muted' : 'Sound on'}</span>
+        </button>
+      </div>
+    </header>
+  )
+}
+function Bar() {
+  return (
+    <div class="bar">
+      <div class="group views">
+        {!m.fallback && (
+          <>
+            <button
+              class="view"
+              aria-expanded={m.cameraMenu}
+              aria-label="Camera view"
+              onClick={() => {
+                m.cameraMenu = !m.cameraMenu
+                m.refresh()
+              }}
+            >
+              <Box />
+              <span>{m.camera}</span>
+              <ChevronDown size={14} />
+            </button>
+            {m.cameraMenu && (
+              <div class="menu">
+                {(['Bench view', 'Front', 'Orbit', 'Main CRT', 'Spectrum', 'Controls', 'Rear'] as const).map(
+                  (c) => (
+                    <button key={c} onClick={() => m.move(c)}>
+                      {c}
+                    </button>
+                  ),
+                )}
+              </div>
+            )}
+            <i />
+            <button title="Zoom out" aria-label="Zoom out" onClick={() => m.bench?.magnify(0.89)}>
+              <Minus />
+            </button>
+            <button title="Zoom in" aria-label="Zoom in" onClick={() => m.bench?.magnify(1.12)}>
+              <Plus />
+            </button>
+            <button title="Reset camera" aria-label="Reset camera" onClick={() => m.move('Bench view')}>
+              <RotateCcw />
+            </button>
+          </>
+        )}
+        <button
+          class="math"
+          aria-label="Visual maths"
+          title="Visual maths"
+          onClick={() => toggle('Visual maths')}
+        >
+          ƒ<span>(x)</span>
+        </button>
+      </div>
+      <div class="barRight">
+        <div class="group transport">
+          <button
+            class="run"
+            aria-label={m.power ? (m.run ? 'Pause' : 'Run') : 'Power on'}
+            onClick={() => (m.power ? m.running(!m.run) : m.button('power'))}
+          >
+            <em class={m.run ? 'live' : ''} />
+            <span>{m.power ? (m.run ? 'Running' : 'Paused') : 'Standby'}</span>
+            {m.run ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+          </button>
+          {!m.run && m.power && (
+            <button aria-label="Step" title="Advance one sample" onClick={() => m.step()}>
+              <StepForward />
+            </button>
+          )}
+          <i />
+          <button aria-label="Capture" title="Capture samples" onClick={() => m.take()}>
+            <CameraIcon />
+          </button>
+          <button aria-label="Inspect" title="Inspect measurements" onClick={() => toggle('Inspect')}>
+            <ScanLine />
+          </button>
+        </div>
+        <button class="openControls" aria-label="Controls" onClick={() => toggle('Controls')}>
+          <SlidersHorizontal />
+          <span>Controls</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+function Welcome() {
+  return (
+    <section class="welcome" aria-label="Quick experiment">
+      <div class="flask">
+        <FlaskConical />
+      </div>
+      <div class="question">
+        <div class="eyebrow">Quick experiment</div>
+        <h1>Can you make the wave disappear?</h1>
+      </div>
+      <div class="welcomeActions">
+        <button class="primary" onClick={() => m.lesson(4)}>
+          Try it <ArrowRight />
+        </button>
+        <button
+          class="free"
+          onClick={() => {
+            m.intro = false
+            m.refresh()
+          }}
+        >
+          Explore freely
+        </button>
+      </div>
+    </section>
+  )
+}
+function App() {
+  const [, update] = useReducer((n) => n + 1, 0)
+  m.refresh = () => update(undefined)
+  const h = m.hover,
+    flat = m.fallback || m.mobile
+  return (
+    <>
+      <Header />
+      <main class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''}`}>
+        <div class="workspace">
+          <Bar />
+          <div class="stage">
+            <div class="shadow" />
+            <canvas
+              id="bench"
+              aria-label="Orbitable SpectraLab OS-8800. Use Controls for keyboard operation."
+            />
+          </div>
+          <div class="flat" hidden={!flat}>
+            <Tabs
+              choices={['Scope', 'Spectrum', 'Maths']}
+              active={m.tab}
+              select={(t) => {
+                if (t === 'Maths') {
+                  m.tab = 'Scope'
+                  m.open('Visual maths')
+                } else {
+                  m.tab = t
+                  m.refresh()
+                }
+              }}
+            />
+            {(['scope', 'spectrum'] as const).map((id) => (
+              <canvas
+                key={id}
+                id={id}
+                hidden={m.tab.toLowerCase() !== id}
+                aria-label={id}
+                onPointerDown={(e) => {
+                  const b = e.currentTarget.getBoundingClientRect()
+                  m.place(id, (e.clientX - b.x) / b.width)
+                }}
+              />
+            ))}
+          </div>
+          <div class="bottom">
+            {m.intro ? (
+              <Welcome />
+            ) : m.lab && m.panel !== 'Experiment' ? (
+              <button class="back" onClick={() => m.open('Experiment')}>
+                <FlaskConical />
+                {m.lab.title} <ArrowRight />
+              </button>
+            ) : null}
+          </div>
+          <footer>
+            <div>
+              {!m.fallback && (
+                <>
+                  <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Drag knobs to adjust
+                </>
+              )}
+            </div>
+            <button onClick={() => toggle('Shortcuts')}>
+              <Keyboard />
+              Shortcuts
+            </button>
+            <a href={support} target="_blank" rel="noreferrer">
+              <Heart />
+              Support
+            </a>
+            <button
+              title="Fullscreen"
+              aria-label="Fullscreen"
+              onClick={() =>
+                void (document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen())
+              }
+            >
+              <Maximize />
+            </button>
+          </footer>
+        </div>
+        {!!m.panel && <Drawer panel={m.panel} />}
+        {h && !m.mobile && (
+          <div
+            class="tooltip"
+            style={{ left: Math.max(8, Math.min(innerWidth - 204, h.x + 20)), top: Math.max(75, h.y - 54) }}
+          >
+            {spec(h.key).name} · {format(h.key, value(m.p, h.key, m.volume))}
+          </div>
+        )}
+        <div role="status" class={m.message ? 'toast' : ''}>
+          {m.message}
+        </div>
+      </main>
+    </>
+  )
+}
+render(<App />, document.getElementById('app') as HTMLElement)
+void m.init()
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .register(`${import.meta.env.BASE_URL}sw.js`)
+    .catch(() => m.notice('Offline cache unavailable.'))
+}

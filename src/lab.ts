@@ -1,0 +1,610 @@
+import {
+  adjust,
+  clamp,
+  display,
+  fromLink,
+  initial,
+  mixes,
+  normal,
+  position,
+  readPreset,
+  round,
+  shapes,
+  spec,
+  value,
+  type Key,
+  type Patch,
+} from './state'
+import { check, labs, observation, preset, type Reading } from './lessons'
+import { Displays, type View } from './displays'
+import type { Bench, Camera } from './scene/bench'
+import { AudioMonitor } from './audio/listen'
+import { all, remove, save, type Capture, type RecordEntry } from './io'
+
+export type Panel =
+  | 'Guided labs'
+  | 'Experiment'
+  | 'Controls'
+  | 'Inspect'
+  | 'Notebook'
+  | 'Guide'
+  | 'Share'
+  | 'Visual maths'
+  | 'Shortcuts'
+export type Section = 'A' | 'B' | 'Scope' | 'FFT' | 'Display'
+export class Lab {
+  p = initial()
+  fx = { ...display }
+  power = true
+  run = true
+  volume = 20
+  muted = true
+  enabling = false
+  panel?: Panel
+  section: Section = 'A'
+  camera: Camera = 'Bench view'
+  tab = 'Scope'
+  intro = true
+  fallback = false
+  cameraMenu = false
+  mobile = matchMedia('(max-width: 760px)').matches
+  selected?: Key
+  hover?: { key: Key; x: number; y: number }
+  id = -1
+  hints = 0
+  prediction = ''
+  passed = false
+  candidate = 0
+  stable = ''
+  revealed = false
+  verified = false
+  progress: number[] = []
+  marks = [0, 0]
+  nextMark = 0
+  notes = ''
+  name = ''
+  message = ''
+  history: Patch[] = []
+  future: Patch[] = []
+  start?: Patch
+  entries: RecordEntry[] = []
+  capture?: Capture
+  capturing = false
+  speed = 0
+  angle = 0
+  rotation = 35
+  worker!: Worker
+  bench?: Bench
+  displays!: Displays
+  monitor = new AudioMonitor()
+  frame?: Reading
+  revision = 0
+  refresh = () => {}
+  timer = 0
+  autosave = 0
+  command = 0
+  animation = 0
+  get lab() {
+    return labs[this.id]
+  }
+  get current() {
+    return this.frame?.revision === this.revision ? this.frame : undefined
+  }
+  get view(): View {
+    const control = this.lab?.control
+    return {
+      p: this.p,
+      fx: this.fx,
+      power: this.power,
+      run: this.run,
+      volume: this.volume,
+      muted: this.muted,
+      highlight:
+        this.panel === 'Experiment' && control && control.includes('.') ? (control as Key) : this.selected,
+      marks: this.marks,
+      markMode: this.id === 7 ? 'bins' : this.id === 0 || this.panel === 'Inspect' ? 'time' : 'off',
+      angle: this.angle,
+      rotation: this.rotation,
+    }
+  }
+  async init() {
+    this.displays = new Displays(
+      document.querySelector('#scope') as HTMLCanvasElement,
+      document.querySelector('#spectrum') as HTMLCanvasElement,
+    )
+    this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    this.worker.onmessage = ({ data }) => {
+      if (data.kind === 'capture') {
+        this.capturing = false
+        if (data.revision === this.revision) {
+          this.capture = data.capture
+          this.open('Notebook')
+          this.notice(`Captured ${this.capture?.count.toLocaleString()} samples`)
+        }
+        return
+      }
+      this.worker.postMessage({ kind: 'ready' })
+      if (data.frame.revision !== this.revision) return
+      const last = this.current,
+        passed = this.passed
+      this.frame = data.frame
+      if (data.single && this.run) this.running(false)
+      this.evaluate()
+      // A locked single tone (or two locked at the same frequency) has a
+      // stationary trace. Keep acquiring samples without redrawing the cabinet.
+      const { p } = this
+      const steady =
+        last?.locked &&
+        last.epoch === data.frame.epoch &&
+        this.run &&
+        !this.speed &&
+        p.filter === 'Bypass' &&
+        p.plot === 'Scope' &&
+        p.a.shape === 'Sine' &&
+        p.a.hz >= 50 &&
+        p.trigger === 'a' &&
+        (p.mix === 'A' || (p.a.hz === p.b.hz && p.b.shape === 'Sine')) &&
+        !this.fx.persistence
+      if (!steady) this.paint()
+      else if (passed !== this.passed || this.panel === 'Inspect') this.refresh()
+    }
+    this.worker.onerror = () => this.notice('Sample engine unavailable. Reload the laboratory.')
+    const media = matchMedia('(max-width: 760px)')
+    media.onchange = () => {
+      this.mobile = media.matches
+      this.refresh()
+    }
+    try {
+      this.progress = JSON.parse(localStorage.getItem('labs-1') || '[]')
+    } catch {}
+    await this.list()
+    if (location.hash) this.link()
+    else {
+      const last = this.entries.find((e) => e.name === 'Autosave')
+      if (last) {
+        this.notes = last.notes
+        this.p = last.p
+        this.id = last.id
+        this.intro = false
+        if (this.lab) this.panel = 'Experiment'
+      }
+      this.send(true)
+    }
+    window.addEventListener('hashchange', () => this.link())
+    window.addEventListener('keydown', (e) => this.keys(e))
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.silence()
+    })
+    const canvas = document.querySelector('#bench') as HTMLCanvasElement
+    try {
+      if (!canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' }))
+        throw Error()
+      const [{ Bench }] = await Promise.all([
+        import('./scene/bench'),
+        document.fonts.load('700 16px "Inter Variable"'),
+        document.fonts.load('600 16px "IBM Plex Mono"'),
+      ])
+      this.bench = new Bench(canvas, this.displays, {
+        button: (id) => this.button(id),
+        camera: (c) => this.move(c),
+        focus: (key) => this.focus(key),
+        dial: (key, v, phase) => {
+          if (phase === 'start') this.begin()
+          if (phase === 'drag') this.dial(key, v)
+          if (phase === 'end') this.end()
+          if (phase === 'cancel') {
+            this.end(true)
+            if (key === 'volume') this.dial(key, v)
+          }
+        },
+        hover: (key, x, y) => {
+          this.hover = key ? { key, x, y } : undefined
+          this.refresh()
+        },
+        mark: (id, x) => this.place(id, x),
+      })
+      if (new URLSearchParams(location.search).has('diagnostics')) {
+        Object.defineProperty(canvas, 'inspectPart', {
+          value: (id: string) => ({
+            ...this.bench?.project(id),
+            camera: this.bench?.camera.position.toArray(),
+            ...this.bench?.renderer.info.render,
+            epoch: this.current?.epoch,
+            index: this.current?.index,
+            rms: this.current?.stats.rms,
+            spectralPeak: this.current?.fft.bins[this.current.fft.peak],
+          }),
+        })
+      }
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault()
+        this.fallback = true
+        this.refresh()
+      })
+      canvas.addEventListener('webglcontextrestored', () => {
+        this.fallback = false
+        this.paint()
+      })
+    } catch {
+      this.fallback = true
+    }
+    this.paint()
+  }
+  paint() {
+    const v = this.view
+    if (this.current) this.displays.draw(this.current, v)
+    if (!this.fallback) this.bench?.update(v)
+    this.refresh()
+  }
+  send(reset = false) {
+    this.revision++
+    this.passed = false
+    this.stable = ''
+    this.capture = undefined
+    if (this.command) cancelAnimationFrame(this.command)
+    this.command = requestAnimationFrame(() => {
+      this.worker.postMessage({ kind: 'set', id: this.id, p: this.p, revision: this.revision, reset })
+      this.command = 0
+    })
+    this.paint()
+  }
+  evaluate() {
+    const r = this.current
+    if (!r || !this.lab || this.passed) return
+    const key = JSON.stringify([this.revision, this.marks, r.epoch])
+    if (!this.power || !check(this.id, this.p, r, this.marks) || (this.id === 9 && !this.verified)) {
+      this.stable = ''
+      return
+    }
+    if (this.stable !== key) {
+      this.stable = key
+      this.candidate = performance.now()
+    }
+    if (this.run && performance.now() - this.candidate < 300) return
+    this.passed = true
+    if (!this.progress.includes(this.id)) {
+      this.progress.push(this.id)
+      try {
+        localStorage.setItem('labs-1', JSON.stringify(this.progress))
+      } catch {}
+    }
+  }
+  resetProgress() {
+    this.progress = []
+    try {
+      localStorage.removeItem('labs-1')
+    } catch {}
+    this.home()
+  }
+  notice(str: string) {
+    this.message = str
+    clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => {
+      this.message = ''
+      this.refresh()
+    }, 3400)
+    this.refresh()
+  }
+  open(panel?: Panel) {
+    this.panel = panel
+    this.cameraMenu = false
+    if (panel) this.intro = false
+    if (panel !== 'Controls') this.selected = undefined
+    if (panel === 'Notebook') void this.list()
+    this.paint()
+  }
+  move(camera: Camera) {
+    this.camera = camera
+    this.cameraMenu = false
+    this.bench?.move(camera)
+    this.refresh()
+  }
+  change(p: Patch) {
+    if (JSON.stringify(this.p) === JSON.stringify(p)) return
+    if (!this.start) this.record(this.p)
+    this.p = p
+    this.send()
+    if (!this.start) this.persist()
+  }
+  record(p: Patch) {
+    this.history.push(p)
+    if (this.history.length > 60) this.history.shift()
+    this.future = []
+  }
+  begin() {
+    this.start ??= this.p
+  }
+  end(cancel = false) {
+    const original = this.start
+    this.start = undefined
+    if (original && this.p !== original) {
+      if (cancel) {
+        this.p = original
+        this.send()
+      } else {
+        this.record(original)
+        this.persist()
+        this.refresh()
+      }
+    }
+  }
+  undo(redo = false) {
+    const p = (redo ? this.future : this.history).pop()
+    if (p) {
+      ;(redo ? this.history : this.future).push(this.p)
+      this.p = p
+      this.send()
+      this.persist()
+    }
+  }
+  dial(key: Key, v: number) {
+    if (!Number.isFinite(v)) return
+    if (key === 'volume') {
+      this.volume = clamp(v, 0, 100)
+      this.gain()
+      this.paint()
+    } else this.change(adjust(this.p, key, v))
+  }
+  focus(key: Key) {
+    this.selected = key
+    this.section = key.startsWith('a.')
+      ? 'A'
+      : key.startsWith('b.')
+        ? 'B'
+        : key === 'volume'
+          ? 'Display'
+          : 'Scope'
+    this.open('Controls')
+    requestAnimationFrame(() => document.getElementById(`entry-${key}`)?.focus())
+  }
+  place(id: string, u: number) {
+    if (this.view.markMode === 'off') return
+    if (id === 'scope' && this.view.markMode === 'time') {
+      this.setMark(this.nextMark, round(clamp((u * 268 - 9) / 250, 0, 1) * 10 * this.p.time, 6))
+    } else if (id === 'spectrum' && this.id === 7 && this.current) {
+      const { fs, fft } = this.current
+      const x = clamp((u * 150 - 20) / 122, 0, 1),
+        f = Math.min(fs / 2, this.p.span)
+      this.setMark(this.nextMark, round(this.p.log ? fft.df * (f / fft.df) ** x : f * x, 1))
+    } else return
+    this.nextMark = 1 - this.nextMark
+  }
+  setMark(index: number, n: number) {
+    this.marks[index] = n
+    this.passed = false
+    this.verified = false
+    this.evaluate()
+    this.paint()
+  }
+  button(id: string) {
+    if (id === 'power') {
+      this.power = !this.power
+      this.silence()
+      this.running(this.power)
+      return
+    }
+    if (!this.power) return
+    const p = this.p
+    if (id === 'a' || id === 'b') this.change({ ...p, [id]: { ...p[id], enabled: !p[id].enabled } })
+    if (id === 'shapeA' || id === 'shapeB') {
+      const c = id === 'shapeA' ? 'a' : 'b'
+      this.change({ ...p, [c]: { ...p[c], shape: shapes[(shapes.indexOf(p[c].shape) + 1) % shapes.length] } })
+    }
+    if (id === 'mix') this.change({ ...p, mix: mixes[(mixes.indexOf(p.mix) + 1) % mixes.length] })
+    if (id === 'trigger')
+      this.change({ ...p, trigger: p.trigger === 'a' ? 'b' : p.trigger === 'b' ? 'result' : 'a' })
+    if (id === 'mute') void this.audio()
+  }
+  running(on: boolean) {
+    this.run = on && this.power
+    this.gain()
+    this.worker.postMessage({ kind: 'run', running: this.run })
+    this.paint()
+  }
+  step() {
+    if (!this.power) return
+    this.running(false)
+    this.worker.postMessage({ kind: 'step' })
+  }
+  gain() {
+    this.monitor.level(this.run && !this.muted && !this.p.sampler ? this.volume : 0)
+  }
+  silence() {
+    this.muted = true
+    this.gain()
+    this.refresh()
+  }
+  async audio() {
+    if (!this.muted) {
+      this.silence()
+      return
+    }
+    if (this.p.sampler) {
+      this.notice('The teaching sampler is visual only.')
+      return
+    }
+    if (!this.power || this.enabling) return
+    this.enabling = true
+    try {
+      await this.monitor.enable(this.worker, () => this.silence())
+      this.muted = false
+      this.running(true)
+    } catch {
+      this.notice('Audio unavailable. All measurements work muted.')
+    }
+    this.enabling = false
+    this.refresh()
+  }
+  load(p: Patch, id = -1) {
+    this.end()
+    this.silence()
+    this.power = true
+    this.id = id
+    this.p = p
+    this.history = []
+    this.future = []
+    this.marks = [0, 0]
+    this.nextMark = 0
+    this.hints = 0
+    this.prediction = ''
+    this.passed = false
+    this.revealed = false
+    this.verified = false
+    this.intro = false
+    this.selected = undefined
+    this.panel = this.lab ? 'Experiment' : undefined
+    this.move('Bench view')
+    this.tab = id === 7 ? 'Spectrum' : 'Scope'
+    this.angle = 0
+    this.animate(0)
+    this.running(true)
+    this.send(true)
+    this.persist()
+  }
+  home() {
+    this.load(initial())
+    this.intro = true
+    this.refresh()
+  }
+  lesson(id: number) {
+    this.load(preset(id), id)
+  }
+  beats() {
+    const p = { ...this.p, b: { ...this.p.b, hz: 442 }, time: 0.3 }
+    this.id = 5
+    this.prediction = ''
+    this.hints = 0
+    this.revealed = false
+    this.change(p)
+    this.open('Experiment')
+  }
+  animate(speed: number) {
+    this.speed = speed
+    cancelAnimationFrame(this.animation)
+    let then = performance.now()
+    const tick = (now: number) => {
+      if (this.run) this.angle = (this.angle + Math.min(100, now - then) * 0.09 * speed) % 360
+      then = now
+      this.animation = requestAnimationFrame(tick)
+    }
+    if (speed) this.animation = requestAnimationFrame(tick)
+  }
+  link() {
+    try {
+      if (!location.hash) this.home()
+      else if (/^#lab=([1-9]|1[01])$/.test(location.hash)) this.lesson(Number(location.hash.slice(5)) - 1)
+      else this.load(fromLink(location.hash))
+    } catch {
+      this.notice('Invalid preset. Your current experiment is intact.')
+      if (!this.revision) this.send(true)
+    }
+  }
+  import(text: string) {
+    try {
+      this.load(readPreset(text))
+      this.notice('Opened preset · muted')
+    } catch {
+      this.notice('Invalid preset. Check the file version and values.')
+    }
+  }
+  take() {
+    if (!this.current || this.capturing) return
+    this.capturing = true
+    this.running(false)
+    this.worker.postMessage({ kind: 'capture' })
+  }
+  async list() {
+    try {
+      this.entries = (await all()).sort((a, b) => b.date - a.date)
+      this.refresh()
+    } catch {
+      this.notice('Local storage unavailable. Download your experiment instead.')
+    }
+  }
+  persist() {
+    clearTimeout(this.autosave)
+    this.autosave = window.setTimeout(() => void this.store(true), 500)
+  }
+  async store(auto = false) {
+    const name = auto ? 'Autosave' : this.name.trim() || `Experiment ${this.entries.length + 1}`
+    if (!auto && this.entries.some((e) => e.name === name)) {
+      this.notice('Choose a new snapshot name.')
+      return
+    }
+    const entry = {
+      date: Date.now(),
+      p: this.p,
+      notes: this.notes,
+      id: this.id,
+      camera: this.camera,
+      name,
+      capture: auto ? undefined : this.capture,
+    }
+    try {
+      await save(entry)
+      if (!auto) {
+        this.name = ''
+        this.notice('Snapshot saved locally.')
+        await this.list()
+      }
+    } catch {
+      this.notice('Could not save locally. Download a copy.')
+    }
+  }
+  restore(entry: RecordEntry) {
+    this.notes = entry.notes
+    this.load(entry.p, entry.id)
+    this.move(entry.camera)
+    this.capture = entry.capture
+    this.notice(
+      entry.capture ? 'Preset restarted. Original samples are in Notebook.' : 'Snapshot restored · muted',
+    )
+  }
+  async delete(name: string) {
+    await remove(name)
+    await this.list()
+  }
+  log() {
+    if (!this.lab || !this.current) return
+    this.notes += `\n### ${this.lab.title}\nPrediction: ${this.prediction || '—'}\n${observation(this.id, this.current)}\nConclusion: \n`
+    this.persist()
+    this.open('Notebook')
+  }
+  keys(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      if (this.start) {
+        this.end(true)
+        return
+      }
+      if (this.cameraMenu) {
+        this.cameraMenu = false
+        this.refresh()
+      } else if (this.camera !== 'Bench view') this.move('Bench view')
+      else this.open()
+      return
+    }
+    if ((e.target as Element).matches('input,textarea,select,[contenteditable]')) return
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      this.undo(e.shiftKey)
+      return
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.key === ' ' && !(e.target as Element).closest('button,a')) {
+      e.preventDefault()
+      this.running(!this.run)
+    }
+    if (e.key.toLowerCase() === 'm') void this.audio()
+    if (e.key === '?') this.open('Shortcuts')
+  }
+  slider(key: Key, u: number) {
+    this.dial(key, normal(key, u))
+  }
+  fraction(key: Key) {
+    return position(key, value(this.p, key, this.volume))
+  }
+  nudge(key: Key, delta: number) {
+    this.dial(key, round(value(this.p, key, this.volume) + spec(key).step * delta))
+  }
+}
+export const lab = new Lab()

@@ -1,0 +1,225 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function entry(page: Page, label: string, n: number) {
+  const field = page.getByLabel(label, { exact: true })
+  await field.fill(String(n))
+  await field.press('Enter')
+}
+function button(p: Page, name: string) {
+  return p.getByRole('button', { name, exact: true })
+}
+function pass(p: Page) {
+  return p.getByText('Measured successfully', { exact: false })
+}
+async function fallback(p: Page) {
+  await p.addInitScript(() => {
+    const ctx = HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value: function (type: string, ...args: unknown[]) {
+        return type === 'webgl2' ? null : Reflect.apply(ctx, this, [type, ...args])
+      },
+    })
+  })
+}
+test('nested Pages path, muted lesson, undo, sharing, interrupted links and audio', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url())
+  })
+  await page.goto('./')
+  await expect(button(page, 'Enable audio')).toBeVisible()
+  await button(page, 'Try it').click()
+  await expect(page.getByText(/Residual: 0.565/)).toBeVisible()
+  await entry(page, 'B Phase exact', 180)
+  await expect(pass(page)).toBeVisible()
+  await button(page, 'Undo').click()
+  await expect(page.getByLabel('B Phase exact')).toHaveValue('0')
+  const slider = page.getByRole('slider', { name: 'B Phase' })
+  await slider.focus()
+  for (let i = 0; i < 18; i++) await slider.press('PageUp')
+  await expect(pass(page)).toBeVisible()
+  await button(page, 'Enable audio').click()
+  await expect(button(page, 'Mute audio')).toBeVisible()
+  await button(page, 'Try 442 Hz').click()
+  await expect(page.getByText(/Peak spacing: 0\.5/)).toBeVisible()
+  await button(page, 'Share').click()
+  const url = await page.getByLabel('Experiment link').inputValue()
+  expect(url).toContain('/spectralab-3d-oscilloscope/#p=')
+  await page.goto(url)
+  await page.reload()
+  await expect(button(page, 'Enable audio')).toBeVisible()
+  await button(page, 'Controls').click()
+  await button(page, 'B').click()
+  await expect(page.getByLabel('B Frequency exact')).toHaveValue('442')
+  await page.evaluate(() => {
+    location.hash = 'p=broken'
+  })
+  await expect(page.getByRole('status')).toContainText('Invalid preset')
+  await expect(page.getByLabel('B Frequency exact')).toHaveValue('442')
+  expect(errors).toEqual([])
+})
+
+test('calibrated 3D drag, occlusion, cancellation and stable camera', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Chromium WebGL2 reference')
+  await page.goto('./?diagnostics=1#lab=5')
+  type Pick = {
+    x: number
+    y: number
+    camera: number[]
+    rms: number
+    angle: number
+    spectralPeak: number
+    index: number
+  }
+  const part = () =>
+    page
+      .locator('#bench')
+      .evaluate((el) =>
+        (el as HTMLCanvasElement & { inspectPart?: (id: string) => Pick }).inspectPart?.('b.phase'),
+      )
+  await expect.poll(async () => (await part())?.index).toBeGreaterThan(0)
+  for (const mode of ['Front', 'Bench view', 'Orbit']) {
+    await button(page, 'Camera view').click()
+    await page.getByText(mode, { exact: true }).last().click()
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    const before = await part()
+    if (!before) throw Error('No camera')
+    await page.mouse.move(before.x, before.y)
+    await page.mouse.down()
+    await page.mouse.move(before.x, before.y - 90, { steps: 5 })
+    await page.mouse.up()
+    await expect(pass(page)).toBeVisible()
+    const after = await part()
+    expect(after?.camera).toEqual(before.camera)
+    expect(after?.angle).toBeCloseTo(0)
+    expect(after?.rms).toBeLessThan(0.005)
+    expect(after?.spectralPeak).toBeLessThan(1e-6)
+    await button(page, 'Undo').click()
+    await expect.poll(async () => (await part())?.rms).toBeGreaterThan(0.5)
+  }
+  const point = await part()
+  if (!point) throw Error('Missing knob')
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  await page.mouse.move(point.x + 50, point.y - 60)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.getByLabel('B Phase exact')).toHaveValue('0')
+  await button(page, 'Camera view').click()
+  await page.getByText('Rear', { exact: true }).click()
+  await expect.poll(async () => (await part())?.camera[2]).toBeLessThan(0)
+  const rear = await part()
+  if (!rear) throw Error('Missing rear')
+  await page.mouse.move(rear.x, rear.y)
+  await page.mouse.down()
+  await page.mouse.move(rear.x, rear.y - 90)
+  await page.mouse.up()
+  await expect(page.getByLabel('B Phase exact')).toHaveValue('0')
+})
+
+test('all measured labs with Canvas fallback on narrow screens', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Full curriculum matrix')
+  await fallback(page)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('./')
+  await expect(page.locator('#scope')).toBeVisible()
+  await button(page, 'Controls').click()
+  await button(page, 'Display').click()
+  await page.getByLabel('Clean precision mode').check()
+  await page.evaluate(() => {
+    location.hash = 'lab=1'
+  })
+  const solutions = [
+    [
+      ['Cursor 1 (s)', 0.5],
+      ['Cursor 2 (s)', 1],
+    ],
+    [['A Peak exact', 0.5]],
+    [['A Phase exact', 90]],
+    [['A DC offset exact', 0.3]],
+    [['B Phase exact', 180]],
+    [['B Frequency exact', 442]],
+    [['B Phase exact', 270]],
+    [
+      ['Peak 1 (Hz)', 1125],
+      ['Peak 2 (Hz)', 375],
+    ],
+    [],
+    [['Prediction (Hz)', 300]],
+    [['Notch (Hz)', 50]],
+  ] as const
+  for (const [id, fields] of solutions.entries()) {
+    await expect(page.getByText(`Lab ${String(id + 1).padStart(2, '0')} / 11`)).toBeVisible()
+    await expect(pass(page)).toHaveCount(0)
+    for (const [label, n] of fields) await entry(page, label, n)
+    if (id === 8) await page.getByLabel('Odd terms').selectOption('10')
+    if (id === 9) await button(page, 'Check direct DFT').click()
+    await expect(pass(page)).toBeVisible()
+    expect(
+      await page.locator('.drawerBody').evaluate((n) => n.scrollWidth - n.clientWidth),
+    ).toBeLessThanOrEqual(1)
+    if (id < 10) await button(page, 'Next').click()
+  }
+  await button(page, 'Finish').click()
+  await expect(page.getByText('11 of 11 completed')).toBeVisible()
+  await expect(button(page, 'Enable audio')).toBeVisible()
+})
+
+test('capture, numeric CSV, saved data and JSON round trip', async ({ page }) => {
+  await page.goto('./#lab=5')
+  await entry(page, 'B Phase exact', 180)
+  await expect(pass(page)).toBeVisible()
+  await button(page, 'Capture').click()
+  const download = page.waitForEvent('download')
+  await button(page, 'CSV').click()
+  const data = await (await download).createReadStream()
+  let text = ''
+  for await (const chunk of data) text += chunk.toString()
+  const rows = text.trim().split('\n')
+  expect(rows.shift()).toBe('sample_index,time_s,a,b,result')
+  expect(rows.length).toBe(8192)
+  const samples = rows.slice(0, 4800).map((s) => s.split(',').map(Number))
+  expect(
+    samples.every(
+      ([n, , a, b, r], i) => n === samples[0][0] + i && Math.abs(a + b - r) < 1e-6 && Math.abs(r) < 1e-6,
+    ),
+  ).toBe(true)
+  expect(Math.sqrt(samples.reduce((acc, x) => acc + x[2] ** 2, 0) / 4800)).toBeCloseTo(0.4 / Math.SQRT2, 5)
+  await page.getByLabel('Lab notes').fill('Two active generators · <text>')
+  await page.getByLabel('Snapshot name').fill('Opposites')
+  await button(page, 'Save snapshot').click()
+  await expect(button(page, 'Opposites · samples')).toBeVisible()
+  const json = page.waitForEvent('download')
+  await button(page, 'Download preset · JSON').click()
+  const path = await (await json).path()
+  await page.goto('./')
+  await button(page, 'Notebook').click()
+  await button(page, 'Opposites · samples').click()
+  await expect(pass(page)).toBeVisible()
+  await button(page, 'Notebook').click()
+  await expect(page.getByLabel('Lab notes')).toHaveValue('Two active generators · <text>')
+  await page.getByLabel('Import preset').setInputFiles(path)
+  await expect(page.getByRole('status')).toContainText('Opened preset')
+})
+
+test('installed shell survives offline reload, works without audio device', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Offline emulation')
+  await fallback(page)
+  await page.addInitScript(() => Object.defineProperty(window, 'AudioContext', { value: undefined }))
+  await page.goto('./')
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+  await context.setOffline(true)
+  await page.reload()
+  await button(page, 'Enable audio').click()
+  await expect(page.getByRole('status')).toContainText('unavailable')
+  await button(page, 'Try it').click()
+  await entry(page, 'B Phase exact', 180)
+  await expect(pass(page)).toBeVisible()
+})

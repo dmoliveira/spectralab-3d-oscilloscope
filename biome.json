@@ -3,8 +3,10 @@
   "javascript": { "formatter": { "semicolons": "asNeeded", "quoteStyle": "single" } },
   "linter": {
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "a11y": { "useButtonType": "off" },
+      "style": { "noDescendingSpecificity": "off" },
+      "complexity": { "noImportantStyles": "off" },
       "correctness": { "useExhaustiveDependencies": "off" }
     }
   }

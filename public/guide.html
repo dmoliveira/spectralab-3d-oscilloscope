@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Learn oscilloscope basics, phase and FFT analysis | SpectraLab lab book</title>
+  <meta name="description" content="Eleven practical signal processing exercises for students and teachers. Measure period, cancel sound, build a square wave, predict aliasing and filter mains hum in a browser.">
+  <link rel="canonical" href="https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html">
+  <link rel="icon" href="mark.svg">
+  <meta property="og:image" content="https://dmoliveira.github.io/spectralab-3d-oscilloscope/hero.webp">
+  <style>
+    *{box-sizing:border-box}html{color-scheme:dark;scroll-padding-top:22px}
+    body{margin:0;background:#131617;color:#e8ebe8;font:17px/1.62 system-ui,sans-serif}
+    header,main,footer{max-width:820px;margin:auto;padding:24px}
+    header,nav,footer{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+    header a{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
+    header a:first-child{margin-right:auto;font-size:21px;color:white}
+    img{border-radius:14px;max-width:100%}
+    h1,h2,h3{line-height:1.21;letter-spacing:-.03em}
+    h1{font-size:clamp(32px,6vw,52px);margin-top:8px}
+    h2{font-size:29px;margin-top:50px;border-top:1px solid #363c3d;padding-top:26px}
+    h3{font-size:21px;margin:30px 0 12px}
+    a,summary{color:#ffa36d;text-underline-offset:4px}
+    small{font:bold 13px monospace;color:#7ee9b5;letter-spacing:.12em}
+    p,li{color:#c5cdce}strong{color:#f4f3ec}code{color:#92e9c5}
+    aside{padding:4px 22px;border-left:3px solid #7ee9b5;background:#1d2423}
+    details{padding:15px 0}summary{cursor:pointer}footer{font-size:15px}
+    .worksheet li{margin:24px 0;border-bottom:1px solid #4c5154}
+    @media print{
+      header,footer,nav,img,.no-print,details{display:none}
+      body,main,p,li,h1,h2,h3,strong,code,a{background:white;color:black;padding:0;font:12pt/1.4 serif}
+      h1,h2,h3{font-weight:bold}h1{font-size:20pt}h2{font-size:16pt}
+      h3{break-after:avoid}#worksheet{break-before:page}
+      .worksheet li{padding-bottom:42pt;break-inside:avoid}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <a href="./"><img src="mark.svg" width="35" height="35" alt="">SpectraLab</a>
+  <a href="./">Open instrument →</a>
+</header>
+<main>
+  <small>OS–8800 / LAB BOOK</small>
+  <h1>How to read a wave, hear a beat and test a prediction</h1>
+  <p>Work through these experiments in order or start with <a href="./#lab=5">phase cancellation</a>. All eleven work with sound off. Each link opens a fresh experiment; save your current work in <strong>Notebook</strong> before switching.</p>
+  <nav><a href="#instrument">First use</a><a href="#lessons">Experiments</a><a href="#transfer">Apply it</a><a href="#teachers">Teaching</a><a href="#worksheet">Worksheet</a></nav>
+  <p><img src="hero.webp" width="1600" style="width:100%" alt="The OS-8800 instrument showing a sine wave in mint and its frequency spectrum in amber."></p>
+  <h2 id="instrument">Reading the instrument</h2>
+  <p>The mint oscilloscope plots amplitude against time. Each horizontal division is a fixed time interval. The amber spectrum analyser plots strength against frequency. A high trace on the left means a large sample; a high peak on the right means a strong frequency component.</p>
+  <aside><p><strong>Check the opening trace.</strong> Ten divisions at 500 µs/div span 0.005 s. A 440 Hz sine completes 440 × 0.005 = 2.2 cycles. Its peak is 0.4 normalised units, or 1.6 divisions at 0.25 u/div. Can you see both?</p></aside>
+  <ol>
+    <li><strong>Move.</strong> Drag the case to orbit. Scroll to zoom. Double-click a screen to enlarge it. Choose Front for straight-on measurements or press Escape to reset the camera.</li>
+    <li><strong>Adjust.</strong> Drag a knob upwards; hold Shift for fine changes. Click it for its numeric field or use Controls. Tab to a slider, use arrows or Page keys and press Enter for exact entry. Input accepts <code>440 Hz</code> or <code>0.44 kHz</code>.</li>
+    <li><strong>Mix.</strong> A and B are independent. Enable both and select A+B to add them. A−B subtracts, A×B multiplies. The dotted components and solid result share one scale. Solo changes the route. A muted monitor still measures the signal.</li>
+    <li><strong>Listen.</strong> Start with low volume. Press M to listen or mute. Space pauses acquisition outside a field or button. The audible path removes DC and limits peaks; measurements and files use raw data.</li>
+    <li><strong>Inspect.</strong> Open the crosshair icon for cursors, RMS and a peak list. Click the main screen twice at different points to place time cursors, or type seconds from its left edge. Pause for a fixed interval. The next-sample button advances one sample.</li>
+    <li><strong>Compare.</strong> Use ƒ(x) for the unit circle, phasors, helix, XY, harmonic stack or spectrum history. The visual clock illustrates phase, independently of pitch.</li>
+  </ol>
+  <p>On small screens choose Scope or Spectrum below the instrument. Open the sliders icon for numerical controls. On a device without WebGL, the same plots and controls work in 2D. In Controls → Display, choose clean precision mode to reduce glow.</p>
+  <h2 id="lessons">Eleven measured experiments</h2>
+  <p>Write a prediction before adjusting anything. Each lesson compares the settings and measurements against a target. Use a hint, restart, or skip at any time. After a pass, open the maths and record your explanation.</p>
+  <h3><a href="./#lab=1">01 · Measure a period</a></h3>
+  <p>At 2 Hz identify two crossings going upwards. Place one time cursor on each. Why does choosing one rising and one falling edge give half the expected time? Repeat at 4 Hz. Apply the same method to a swinging pendulum.</p>
+  <h3><a href="./#lab=2">02 · Separate height from pitch</a></h3>
+  <p>Double the source peak without changing the frequency. Record peak-to-peak, then change only Units / div. Which action would change the sound sent to headphones?</p>
+  <h3><a href="./#lab=3">03 · Turn a sine into a cosine</a></h3>
+  <p>Move A phase while watching A−B. A flat subtraction trace means the samples agree. Use ƒ(x) → Unit circle to relate a quarter turn to horizontal and vertical projections.</p>
+  <h3><a href="./#lab=4">04 · Add a constant</a></h3>
+  <p>Raise the mean to 0.30. Check peak-to-peak and the zero-frequency bin. Compare RMS with AC RMS: which one would help measure ripple on a power supply?</p>
+  <h3><a href="./#lab=5">05 · Cancel two active waves</a></h3>
+  <p>Predict whether a timing change alone can silence the sum. Turn B phase, leaving both 440 Hz peaks at 0.4. Aim for less than 0.005 RMS, then change only B peak to 0.35. Explain the residual using the two component traces.</p>
+  <h3><a href="./#lab=6">06 · Hear two beats per second</a></h3>
+  <p>Adjust B until six loud regions fit into three seconds. Compare the width of a fast carrier cycle with the spacing of the envelope maxima. Transfer: two guitar strings played together produce slower pulses as they approach unison.</p>
+  <h3><a href="./#lab=7">07 · Draw a Lissajous figure</a></h3>
+  <p>Make a circle with A on the horizontal axis and B on the vertical axis. Find a second phase that gives a circle with reversed motion. Change the frequencies to a 2:3 ratio and sketch the result.</p>
+  <h3><a href="./#lab=8">08 · Identify two hidden tones</a></h3>
+  <p>Mark both peaks on the amber screen. Use Inspect to read individual bins, then solo each generator. Restore both and switch from addition to multiplication. Predict where the sum and difference frequencies will appear.</p>
+  <h3><a href="./#lab=9">09 · Build a square from sines</a></h3>
+  <p>Increase the number of odd terms. Compare RMS error at 1, 5, 10, 50 and 100 terms. Inspect the overshoot near a transition: does it become shorter, narrower, or both?</p>
+  <h3><a href="./#lab=10">10 · Catch an alias</a></h3>
+  <p>Predict the apparent frequency of a 700 Hz sine at 1,000 samples/s. Check the one-second direct DFT, then double the teaching rate. Why can a wheel in a video appear to rotate backwards? This ideal sampler is separate from the sound device.</p>
+  <h3><a href="./#lab=11">11 · Remove mains hum</a></h3>
+  <p>Move the notch to suppress a 50 Hz interference tone while preserving a 440 Hz note. Inspect the measured change in dB. Try a lower Q to widen the notch. Which neighbouring frequencies would be affected?</p>
+  <h2 id="transfer">Apply it to an unfamiliar signal</h2>
+  <h3>Is a quarter turn always the same delay?</h3>
+  <p>Set both sources to 2 Hz sine, peak 0.5. Select A+B and 100 ms/div, trigger on A. Set B phase to +90°. Pause and compare the nearest rising crossings. Repeat at 4 Hz. Calculate <code>Δt = −φ / (360° × f)</code>. A positive angle leads, so the time difference is negative.</p>
+  <h3>Why is a 440 Hz peak labelled 439.45 Hz?</h3>
+  <p>At 48 kHz, an 8,192-sample transform tests frequencies spaced by 48,000 / 8,192 = 5.859375 Hz. Bin 75 sits at 439.453125 Hz. This is a bin centre, not a change in generator pitch. Try 375 Hz, a rectangular window and N = 4,096. Save the plot. Change to 380 Hz, then switch to Hann. Compare distant leakage and peak width.</p>
+  <h3>Take evidence with you</h3>
+  <p>Capture pauses and opens Notebook. Export CSV and Metadata together; export WAV for unscaled floating-point audio. Notebook saves named snapshots and notes locally. A shared link or JSON file restarts the settings. It omits notes, recorded samples and sound permission. Download Markdown separately to keep predictions and conclusions. Deleting site data removes local work.</p>
+  <h2 id="teachers">Teaching routes</h2>
+  <p><strong>10 minutes:</strong> prediction (1), cancellation (3), beats (3), explain a before/after pair (3).</p>
+  <p><strong>30 minutes:</strong> period (5), phase (8), beat spectrum (12), reflection (5). Ask each pair to connect degrees, seconds and frequency.</p>
+  <p><strong>60 minutes:</strong> orientation (5), amplitude and offset (10), leakage (15), filter design (20), peer reproduction using a shared preset (10).</p>
+  <p>Demonstrate muted. Assign a driver and an observer, then swap. Reset progress under Guided labs between groups. Use the browser’s print command for a blank worksheet on the last page.</p>
+  <details><summary>Facilitator key and tolerances</summary>
+    <ol>
+      <li>Adjacent rising crossings: 0.50 ± 0.02 s, for example 0.5 and 1.0 s. At 4 Hz: 0.25 s.</li>
+      <li>Peak 0.5, range 1.00 ± 0.02, frequency 100 ± 1 Hz.</li>
+      <li>A +90° with B cosine; difference RMS below 0.01.</li>
+      <li>Offset +0.30 ± 0.01, range 0.80 ± 0.01.</li>
+      <li>B 180° from A. Each positive sample meets an equally negative one. A 0.05 peak mismatch leaves roughly 0.0354 RMS.</li>
+      <li>B = 438 or 442 Hz. Maxima are 0.5 s apart. The 2 Hz pulse is not a spectral line in the linear sum.</li>
+      <li>±90° relative phase; normalised radius error below 0.02.</li>
+      <li>375 and 1,125 Hz, either order, within one bin.</li>
+      <li>10 or more terms and error below 0.16 RMS. Gibbs overshoot narrows.</li>
+      <li>300 ± 1 Hz, inverted relative to a positive 300 Hz sine; 700 Hz at the higher rate.</li>
+      <li>Notch at 50 Hz, Q = 10. At least 30 dB suppression and less than 1 dB change at 440 Hz.</li>
+    </ol>
+  </details>
+  <section id="worksheet">
+    <h2>Lab worksheet</h2>
+    <p>Experiment __________ &nbsp; Date __________ &nbsp; Settings or preset __________</p>
+    <ol class="worksheet">
+      <li>What did you expect? Sketch the trace or name a value and unit.</li>
+      <li>Which single variable did you change?</li>
+      <li>What stayed fixed?</li>
+      <li>What did the instruments measure before and after?</li>
+      <li>What evidence would disprove your explanation?</li>
+      <li>Can someone else reproduce it? Describe one new test.</li>
+    </ol>
+  </section>
+</main>
+<footer><a href="./">Return to SpectraLab</a><a href="https://github.com/dmoliveira/spectralab-3d-oscilloscope">GitHub</a><a href="https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00">Support via Stripe</a></footer>
+</body>
+</html>

@@ -1,104 +1,155 @@
 import type { Patch } from '../state'
 import { tau } from './engine'
 
-export function measure(x:Float32Array,fs:number){
-  let sum=0,sq=0,lo=Infinity,hi=-Infinity,first=-1,last=0,cycles=0
-  for(let i=0;i<x.length;i++){
-    const v=x[i]
-    if(!Number.isFinite(v))throw Error('Invalid sample')
-    sum+=v;sq+=v*v
-    if(v>hi)hi=v
-    if(v<lo)lo=v
+export function measure(x: Float32Array, fs: number) {
+  let sum = 0,
+    sq = 0,
+    lo = Infinity,
+    hi = -Infinity,
+    first = -1,
+    last = 0,
+    cycles = 0
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i]
+    if (!Number.isFinite(v)) throw Error('Invalid sample')
+    sum += v
+    sq += v * v
+    if (v > hi) hi = v
+    if (v < lo) lo = v
   }
-  const mean=sum/x.length
-  for(let i=1;i<x.length;i++){
-    if(x[i-1]<mean&&x[i]>=mean){
-      last=i-1+(mean-x[i-1])/(x[i]-x[i-1])
-      if(first<0)first=last
+  const mean = sum / x.length
+  for (let i = 1; i < x.length; i++) {
+    if (x[i - 1] < mean && x[i] >= mean) {
+      last = i - 1 + (mean - x[i - 1]) / (x[i] - x[i - 1])
+      if (first < 0) first = last
       else cycles++
     }
   }
-  return {mean,rms:Math.sqrt(sq/x.length),ac:Math.sqrt(Math.max(0,sq/x.length-mean*mean)),
-    pp:hi-lo,peak:Math.max(Math.abs(lo),Math.abs(hi)),hz:cycles&&hi-lo>1e-6?fs*cycles/(last-first):null,seconds:x.length/fs}
+  return {
+    mean,
+    rms: Math.sqrt(sq / x.length),
+    ac: Math.sqrt(Math.max(0, sq / x.length - mean * mean)),
+    pp: hi - lo,
+    peak: Math.max(Math.abs(lo), Math.abs(hi)),
+    hz: cycles && hi - lo > 1e-6 ? (fs * cycles) / (last - first) : null,
+    seconds: x.length / fs,
+  }
 }
-export function crossing(x:Float32Array,level:number,falling=false,hold=0){
-  let armed=false,last=-1
-  const sign=falling?-1:1
-  for(let i=1;i<x.length;i++){
-    const a=sign*(x[i-1]-level),b=sign*(x[i]-level)
-    if(a<-.0001)armed=true
-    if(armed&&a<0&&b>=0){
-      const t=i-1-a/(b-a)
-      if(last<0||t-last>=hold)last=t
-      armed=false
+export function crossing(x: Float32Array, level: number, falling = false, hold = 0) {
+  let armed = false,
+    last = -1
+  const sign = falling ? -1 : 1
+  for (let i = 1; i < x.length; i++) {
+    const a = sign * (x[i - 1] - level),
+      b = sign * (x[i] - level)
+    if (a < -0.0001) armed = true
+    if (armed && a < 0 && b >= 0) {
+      const t = i - 1 - a / (b - a)
+      if (last < 0 || t - last >= hold) last = t
+      armed = false
     }
   }
   return last
 }
-export function transform(re:Float64Array,im:Float64Array,inverse=false){
-  const n=re.length
-  if(!n||(n&(n-1))||im.length!==n)throw RangeError('FFT length')
-  for(let i=1,j=0;i<n;i++){
-    let bit=n>>1
-    for(;j&bit;bit>>=1)j^=bit
-    j^=bit
-    if(i<j){
-      const r=re[i],m=im[i]
-      re[i]=re[j];im[i]=im[j];re[j]=r;im[j]=m
+export function transform(re: Float64Array, im: Float64Array, inverse = false) {
+  const n = re.length
+  if (!n || n & (n - 1) || im.length !== n) throw RangeError('FFT length')
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1
+    for (; j & bit; bit >>= 1) j ^= bit
+    j ^= bit
+    if (i < j) {
+      const r = re[i],
+        m = im[i]
+      re[i] = re[j]
+      im[i] = im[j]
+      re[j] = r
+      im[j] = m
     }
   }
-  for(let len=2;len<=n;len*=2){
-    const w=(inverse?1:-1)*tau/len,cr=Math.cos(w),ci=Math.sin(w)
-    for(let i=0;i<n;i+=len){
-      let a=1,b=0
-      for(let j=i;j<i+len/2;j++){
-        const k=j+len/2,r=a*re[k]-b*im[k],m=b*re[k]+a*im[k]
-        re[k]=re[j]-r;im[k]=im[j]-m
-        re[j]+=r;im[j]+=m
-        const t=a*cr-b*ci
-        b=b*cr+a*ci;a=t
+  for (let len = 2; len <= n; len *= 2) {
+    const w = ((inverse ? 1 : -1) * tau) / len,
+      cr = Math.cos(w),
+      ci = Math.sin(w)
+    for (let i = 0; i < n; i += len) {
+      let a = 1,
+        b = 0
+      for (let j = i; j < i + len / 2; j++) {
+        const k = j + len / 2,
+          r = a * re[k] - b * im[k],
+          m = b * re[k] + a * im[k]
+        re[k] = re[j] - r
+        im[k] = im[j] - m
+        re[j] += r
+        im[j] += m
+        const t = a * cr - b * ci
+        b = b * cr + a * ci
+        a = t
       }
     }
   }
-  if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}
-}
-export function projection(x:Float32Array,f:number,fs:number){
-  let r=0,m=0
-  for(let i=0;i<x.length;i++){
-    const a=tau*f*i/fs
-    r+=x[i]*Math.cos(a);m-=x[i]*Math.sin(a)
-  }
-  return {r,m,amp:Math.hypot(r,m)*(f===0||f===fs/2?1:2)/x.length}
-}
-export const db=(a:number)=>20*Math.log10(Math.max(a,1e-6))
-export function spectrum(x:Float32Array,fs:number,window:Patch['window'],direct=false){
-  const n=x.length, re=new Float64Array(n),im=new Float64Array(n)
-  let sum=0,energy=0
-  if(direct){
-    if(n>2000||window!=='Rectangular')throw RangeError('Teaching DFT')
-    sum=energy=n
-    for(let k=0;k<=n/2;k++){
-      const z=projection(x,k*fs/n,fs)
-      re[k]=z.r;im[k]=z.m
+  if (inverse)
+    for (let i = 0; i < n; i++) {
+      re[i] /= n
+      im[i] /= n
     }
-  }else{
-    for(let i=0;i<n;i++){
-      const a=tau*i/n
-      const w=window==='Rectangular'?1:window==='Hann'?.5-.5*Math.cos(a):
-        window==='Hamming'?.54-.46*Math.cos(a):.42-.5*Math.cos(a)+.08*Math.cos(2*a)
-      sum+=w;energy+=w*w;re[i]=x[i]*w
+}
+export function projection(x: Float32Array, f: number, fs: number) {
+  let r = 0,
+    m = 0
+  for (let i = 0; i < x.length; i++) {
+    const a = (tau * f * i) / fs
+    r += x[i] * Math.cos(a)
+    m -= x[i] * Math.sin(a)
+  }
+  return { r, m, amp: (Math.hypot(r, m) * (f === 0 || f === fs / 2 ? 1 : 2)) / x.length }
+}
+export const db = (a: number) => 20 * Math.log10(Math.max(a, 1e-6))
+export function spectrum(x: Float32Array, fs: number, window: Patch['window'], direct = false) {
+  const n = x.length,
+    re = new Float64Array(n),
+    im = new Float64Array(n)
+  let sum = 0,
+    energy = 0
+  if (direct) {
+    if (n > 2000 || window !== 'Rectangular') throw RangeError('Teaching DFT')
+    sum = energy = n
+    for (let k = 0; k <= n / 2; k++) {
+      const z = projection(x, (k * fs) / n, fs)
+      re[k] = z.r
+      im[k] = z.m
     }
-    transform(re,im)
+  } else {
+    for (let i = 0; i < n; i++) {
+      const a = (tau * i) / n
+      const w =
+        window === 'Rectangular'
+          ? 1
+          : window === 'Hann'
+            ? 0.5 - 0.5 * Math.cos(a)
+            : window === 'Hamming'
+              ? 0.54 - 0.46 * Math.cos(a)
+              : 0.42 - 0.5 * Math.cos(a) + 0.08 * Math.cos(2 * a)
+      sum += w
+      energy += w * w
+      re[i] = x[i] * w
+    }
+    transform(re, im)
   }
-  const bins=new Float32Array(Math.floor(n/2)+1),psd=new Float32Array(bins.length),phase=new Float32Array(bins.length)
-  let peak=0
-  for(let i=0;i<bins.length;i++){
-    const mag=Math.hypot(re[i],im[i]),factor=i===0||i===n/2?1:2
-    bins[i]=factor*mag/sum;psd[i]=factor*mag*mag/(fs*energy)
-    phase[i]=Math.atan2(im[i],re[i])
-    if(bins[i]>bins[peak])peak=i
+  const bins = new Float32Array(Math.floor(n / 2) + 1),
+    psd = new Float32Array(bins.length),
+    phase = new Float32Array(bins.length)
+  let peak = 0
+  for (let i = 0; i < bins.length; i++) {
+    const mag = Math.hypot(re[i], im[i]),
+      factor = i === 0 || i === n / 2 ? 1 : 2
+    bins[i] = (factor * mag) / sum
+    psd[i] = (factor * mag * mag) / (fs * energy)
+    phase[i] = Math.atan2(im[i], re[i])
+    if (bins[i] > bins[peak]) peak = i
   }
-  const peaks:number[]=[]
-  for(let i=0;i<bins.length;i++)if(bins[i]>1e-6&&bins[i]>(bins[i-1]??-1)&&bins[i]>=(bins[i+1]??-1))peaks.push(i)
-  return {bins,psd,phase,peak,peaks:peaks.sort((a,b)=>bins[b]-bins[a]).slice(0,16),df:fs/n,n}
+  const peaks: number[] = []
+  for (let i = 0; i < bins.length; i++)
+    if (bins[i] > 1e-6 && bins[i] > (bins[i - 1] ?? -1) && bins[i] >= (bins[i + 1] ?? -1)) peaks.push(i)
+  return { bins, psd, phase, peak, peaks: peaks.sort((a, b) => bins[b] - bins[a]).slice(0, 16), df: fs / n, n }
 }
