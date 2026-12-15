@@ -5,6 +5,7 @@ import { lab as m } from './lab'
 
 export function Shortcuts() {
   const dialog = useRef<HTMLDialogElement>(null)
+  const previous = useRef(document.activeElement)
   const [query, filter] = useState('')
   const [index, highlight] = useState(0)
   const needle = query.trim().toLowerCase().replace('recenter', 'recentre')
@@ -22,12 +23,15 @@ export function Shortcuts() {
   const close = () => {
     dialog.current?.close()
     m.showCommands(false)
+    if (previous.current instanceof HTMLElement && previous.current.isConnected)
+      previous.current.focus({ preventScroll: true })
   }
-  const activate = (i: number) => {
+  const activate = (i: number, keepOpen: boolean) => {
     const cmd = results[i]
     if (!cmd || (cmd.available && !cmd.available(m))) return
-    close()
+    if (!keepOpen) close()
     cmd.run(m)
+    if (keepOpen) dialog.current?.querySelector('input')?.select()
   }
   return (
     <dialog
@@ -57,8 +61,11 @@ export function Shortcuts() {
             }}
             onKeyDown={(e) => {
               if (e.isComposing || !results.length) return
-              if (e.key === 'Enter') activate(index)
-              else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                e.stopPropagation()
+                if (!e.repeat) activate(index, e.shiftKey)
+              } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault()
                 highlight((index + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length)
               }
@@ -80,7 +87,7 @@ export function Shortcuts() {
                   tabIndex={-1}
                   data-current={i === index ? '' : undefined}
                   disabled={cmd.available && !cmd.available(m)}
-                  onClick={() => activate(i)}
+                  onClick={(e) => activate(i, e.shiftKey)}
                 >
                   {cmd.name}
                   <span>
@@ -105,7 +112,7 @@ export function Shortcuts() {
           {!results.length && <p class="key-help">No matching command. Try “view”, “power” or “FFT”.</p>}
         </div>
         <div class="command-help">
-          <span>↑ ↓ Select · Enter Run</span>
+          <span>Enter runs · Shift + Enter keeps open</span>
           <span>
             Shortcuts <kbd>?</kbd> <kbd>{keyName('mod+k')}</kbd>
           </span>
