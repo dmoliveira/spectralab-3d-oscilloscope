@@ -16,7 +16,7 @@ import {
 import { lab as m, type Panel } from './lab'
 import { cancellationFeedback, labs, observation } from './lessons'
 import { Controls, Dial, Inspect, Marks, Maths, NumberBox, TermControl } from './controls'
-import { download, exportData } from './io'
+import { csv, download, exportData } from './io'
 import { share } from './state'
 import { Customise } from './customise'
 import { Learn } from './learn'
@@ -264,8 +264,8 @@ function Notebook() {
       {cap && (
         <>
           <small>
-            {cap.count.toLocaleString()} contiguous samples · {cap.fs} Hz · index {cap.start}. Raw float WAV
-            preserves over-range values.
+            Trailing analysis · {cap.count.toLocaleString()} contiguous samples · {cap.fs} Hz · index{' '}
+            {cap.start}. Raw float WAV preserves over-range values.
           </small>
           <div class="row">
             {(['CSV', 'WAV', 'Metadata'] as const).map((t) => (
@@ -274,6 +274,18 @@ function Notebook() {
               </button>
             ))}
           </div>
+          {cap.trace && (
+            <>
+              <button onClick={() => cap.trace && download('trace.csv', csv(cap.trace), 'text/csv')}>
+                Visible trace CSV
+              </button>
+              <small>
+                Epoch {cap.trace.epoch} · {cap.trace.count.toLocaleString()} points from index {cap.trace.start}
+                , including edge samples. Metadata gives the exact display, trigger, measurement and FFT
+                positions.
+              </small>
+            </>
+          )}
         </>
       )}
       <div class="row wrap">

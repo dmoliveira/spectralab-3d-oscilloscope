@@ -1,8 +1,31 @@
 import type { Patch } from './state'
 import type { Samples } from './dsp/engine'
+import type { Scope, Trace } from './dsp/scope'
+import type { Reading } from './lessons'
 import type { Camera } from './scene/bench'
 
-export type Capture = { data: Samples; start: number; fs: number; count: number }
+type SampleRecord = { data: Samples; start: number; fs: number; count: number }
+type Screen = Trace & Pick<Reading, 'locked' | 'epoch' | 'revision' | 'fs'>
+
+// A frame already owns its arrays. Retain only the trace, not the live FFT
+// or a pointer back to the ring. Older IndexedDB snapshots have just the tail.
+export function screenRecord({ data, start, offset, trigger, locked, epoch, revision, fs }: Screen) {
+  return { data, start, offset, trigger, locked, epoch, revision, fs }
+}
+export function pinCapture(record: ReturnType<Scope['capture']>, screen: Screen, preset: Patch) {
+  const { measurementRange, fftRange, ...tail } = record
+  const left = screen.start + screen.offset
+  const trace = {
+    ...screenRecord(screen),
+    count: screen.data.result.length,
+    preset: structuredClone(preset),
+    displayRange: [left, left + 10 * preset.time * screen.fs],
+    measurementRange,
+    fftRange,
+  }
+  return { ...tail, trace }
+}
+export type Capture = SampleRecord & { trace?: ReturnType<typeof pinCapture>['trace'] }
 export type RecordEntry = {
   name: string
   notes: string
@@ -48,7 +71,7 @@ export function download(name: string, body: BlobPart, type = 'text/plain') {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 3000)
 }
-export function csv({ data, start, fs, count }: Capture) {
+export function csv({ data, start, fs, count }: SampleRecord) {
   const rows = ['sample_index,time_s,a,b,result']
   for (let i = 0; i < count; i++)
     rows.push(`${start + i},${(start + i) / fs},${data.a[i]},${data.b[i]},${data.result[i]}`)
@@ -81,28 +104,43 @@ export function wav({ data, fs, count }: Capture) {
   for (let i = 0; i < count; i++) view.setFloat32(56 + i * 4, data.result[i], true)
   return out
 }
+export function metadata(c: Capture, fallback: Patch) {
+  const t = c.trace
+  const preset = t?.preset ?? fallback
+  return {
+    engine: 'OS-8800/1',
+    preset,
+    sampleRate: c.fs,
+    firstSample: c.start,
+    count: c.count,
+    time: 'seconds from epoch start',
+    ...(t && {
+      epoch: t.epoch,
+      revision: t.revision,
+      ranges: 'Absolute sample positions; sample ranges exclude the end. Display limits are fractional.',
+      visibleTrace: {
+        file: 'trace.csv',
+        firstSample: t.start,
+        count: t.count,
+        offset: t.offset,
+        locked: t.locked,
+        trigger: t.trigger,
+      },
+      displayRange: t.displayRange,
+      measurementRange: t.measurementRange,
+      fftRange: t.fftRange,
+    }),
+    gaps: [],
+    channels: ['a', 'b', 'result'],
+    representation: 'Float32, normalised units; WAV = unscaled result',
+    transform: preset.sampler ? 'Rectangular DFT' : 'one-sided FFT, periodic window',
+    spectrum:
+      'Last N samples of capture.csv. Divide by sum of window; double interior bins only. Reference peak = 1.',
+  }
+}
 export function exportData(type: 'CSV' | 'WAV' | 'Metadata', c: Capture, p: Patch) {
   if (type === 'CSV') download('capture.csv', csv(c), 'text/csv')
   if (type === 'WAV') download('result.wav', wav(c), 'audio/wav')
   if (type === 'Metadata')
-    download(
-      'metadata.json',
-      JSON.stringify(
-        {
-          engine: 'OS-8800/1',
-          preset: p,
-          sampleRate: c.fs,
-          firstSample: c.start,
-          count: c.count,
-          time: 'seconds from epoch start',
-          gaps: [],
-          channels: ['a', 'b', 'result'],
-          representation: 'Float32, normalised units; WAV = unscaled result',
-          transform: p.sampler ? 'Rectangular DFT' : 'one-sided FFT, periodic window',
-          spectrum: 'Last N samples. Divide by sum of window; double interior bins only. Reference peak = 1.',
-        },
-        null,
-        2,
-      ),
-    )
+    download('metadata.json', JSON.stringify(metadata(c, p), null, 2), 'application/json')
 }

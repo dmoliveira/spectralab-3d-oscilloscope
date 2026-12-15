@@ -119,7 +119,15 @@ export class Scope {
   }
   capture() {
     const count = Math.max(this.fftSize, this.measurementSize)
-    return { data: this.ring.capture(this.e.index, count), start: this.e.index - count, fs: this.fs, count }
+    const end = this.e.index
+    return {
+      data: this.ring.capture(end, count),
+      start: end - count,
+      fs: this.fs,
+      count,
+      measurementRange: [end - this.measurementSize, end],
+      fftRange: [end - this.fftSize, end],
+    }
   }
   private trace(): Trace {
     const { ring, e, p, span, triggerSample: sample } = this

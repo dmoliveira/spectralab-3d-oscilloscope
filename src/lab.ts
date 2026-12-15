@@ -29,7 +29,7 @@ import { shortcut } from './commands'
 import type { Part } from './parts'
 import { autoSet, fitUpper, frequencyAt, outside, spectrumBand, zoomBand } from './ranges'
 import { snapped, type Snap } from './cursors'
-import { all, remove, save, type Capture, type RecordEntry } from './io'
+import { all, pinCapture, remove, save, screenRecord, type Capture, type RecordEntry } from './io'
 
 export type Panel =
   | 'Guided labs'
@@ -107,7 +107,11 @@ export class Lab {
   start?: Patch
   entries: RecordEntry[] = []
   capture?: Capture
-  capturing = false
+  private pendingCapture?: { screen: ReturnType<typeof screenRecord>; preset: Patch }
+  private pinned?: ReturnType<typeof screenRecord>
+  get capturing() {
+    return !!this.pendingCapture
+  }
   speed = 0
   angle = 0
   rotation = 35
@@ -183,19 +187,20 @@ export class Lab {
     this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     this.worker.onmessage = ({ data }) => {
       if (data.kind === 'capture') {
-        this.capturing = false
-        if (data.revision === this.revision) {
-          this.capture = data.capture
+        const pending = this.pendingCapture
+        this.pendingCapture = undefined
+        if (pending && data.revision === this.revision && data.epoch === pending.screen.epoch) {
+          this.capture = pinCapture(data.capture, pending.screen, pending.preset)
           this.open('Notebook')
           this.notice(`Captured ${this.capture?.count.toLocaleString()} samples`)
-        }
+        } else this.refresh()
         return
       }
       this.worker.postMessage({ kind: 'ready' })
       if (data.frame.revision !== this.revision) return
       const last = this.current,
         passed = this.passed
-      this.frame = data.frame
+      this.frame = this.pinned?.epoch === data.frame.epoch ? { ...data.frame, ...this.pinned } : data.frame
       if (data.single && this.run) {
         this.run = false
         this.gain()
@@ -392,6 +397,7 @@ export class Lab {
   }
   send(reset = false) {
     this.revision++
+    this.pinned = undefined
     this.passed = false
     this.stable = ''
     this.capture = undefined
@@ -772,12 +778,14 @@ export class Lab {
   }
   running(on: boolean) {
     this.run = on && this.power
+    if (this.run) this.pinned = undefined
     this.gain()
     this.worker.postMessage({ kind: 'run', running: this.run })
     this.paint()
   }
   step() {
     if (!this.power) return
+    this.pinned = undefined
     this.running(false)
     this.worker.postMessage({ kind: 'step' })
   }
@@ -915,11 +923,17 @@ export class Lab {
       this.notice('Invalid preset. Check the file version and values.')
     }
   }
+  freezeTrace() {
+    // Keep the exact screen that was clicked while the worker stops and
+    // refreshes the trailing measurements and FFT at its final sample.
+    if (this.current) this.pinned = screenRecord(this.current)
+    this.running(false)
+  }
   take() {
     if (!this.power || !this.current || this.capturing) return
     this.foley.play('capture')
-    this.capturing = true
-    this.running(false)
+    this.pendingCapture = { screen: screenRecord(this.current), preset: this.p }
+    this.freezeTrace()
     this.worker.postMessage({ kind: 'capture' })
   }
   async list() {
