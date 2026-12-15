@@ -8,6 +8,8 @@ test('the physical power rocker works repeatedly at the same position, even duri
 }) => {
   test.skip(browserName !== 'chromium', 'WebGL2 reference')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const startTime = new Date('2026-12-15T00:00:00Z')
+  await page.clock.install({ time: startTime })
   await page.goto('./?diagnostics=1')
   const rocker = () =>
     page.locator('#bench').evaluate((el) => {
@@ -29,11 +31,20 @@ test('the physical power rocker works repeatedly at the same position, even duri
   await expect(button(page, 'Pause')).toBeVisible()
   await expect.poll(charge).toBe(1)
   await expect.poll(async () => (await rocker())?.index).toBeGreaterThan(off.index)
+  // A single software-rendered WebGL frame can outlast the fade on CI.
+  // Advance the browser clock to reproducible points on each side of the reversal.
+  await page.clock.pauseAt(new Date(startTime.getTime() + 120000))
   await press()
-  await expect.poll(charge, { intervals: [16] }).toBeLessThan(1)
-  expect(await charge()).toBeGreaterThan(0)
+  await page.clock.fastForward(180)
+  const partial = await charge()
+  if (!partial) throw Error('Expected residual charge')
+  expect(partial).toBeLessThan(1)
   await press()
-  await expect.poll(charge).toBe(1)
+  expect(await charge()).toBe(partial)
+  await page.clock.fastForward(160)
+  expect(await charge()).toBeGreaterThan(partial)
+  await page.clock.fastForward(850)
+  expect(await charge()).toBe(1)
   await expect(button(page, 'Enable audio')).toBeVisible()
 })
 
