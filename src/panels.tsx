@@ -89,10 +89,10 @@ function Experiment() {
       ) : l.control === 'terms' ? (
         <TermControl />
       ) : l.control === 'cut' ? (
-        <NumberBox name="Notch (Hz)" n={m.p.cut} min={1} set={(cut) => m.change({ ...m.p, cut })} />
+        <NumberBox name="Notch (Hz)" unit="Hz" n={m.p.cut} min={1} set={(cut) => m.change({ ...m.p, cut })} />
       ) : l.control === 'alias' ? (
         <>
-          <NumberBox name="Prediction (Hz)" n={m.marks[0]} step={1} set={(n) => m.setMark(0, n)} />
+          <NumberBox name="Prediction (Hz)" unit="Hz" n={m.marks[0]} step={1} set={(n) => m.setMark(0, n)} />
           <button
             onClick={() => {
               m.verified = true

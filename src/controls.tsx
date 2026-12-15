@@ -29,6 +29,7 @@ import { preset } from './lessons'
 import { equations, sourceEquation } from './maths'
 import { PartHelp } from './learn'
 import { isPart, type Part } from './parts'
+import { quantity } from './entry'
 import './maths.css'
 
 export function Tabs<T extends string>({
@@ -90,6 +91,8 @@ export function NumberBox({
   min = 0,
   max = 20000,
   step = 0.01,
+  unit = '',
+  integer = false,
 }: {
   name: string
   n: number
@@ -97,32 +100,51 @@ export function NumberBox({
   min?: number
   max?: number
   step?: number
+  unit?: string
+  integer?: boolean
 }) {
   const [draft, edit] = useState<string>()
+  const [error, warn] = useState(false)
+  const errorId = useId()
   return (
-    <label class="pair">
-      {name}
-      <input
-        type="number"
-        value={draft ?? n}
-        min={min}
-        max={max}
-        step={step}
-        onInput={(e) => {
-          edit(e.currentTarget.value)
-          const v = e.currentTarget.valueAsNumber
-          if (Number.isFinite(v) && v >= min && v <= max) set(v)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur()
-        }}
-        onBlur={(e) => {
-          const v = e.currentTarget.valueAsNumber
-          if (!Number.isFinite(v) || v < min || v > max) m.notice(`Enter ${min} to ${max}.`)
-          edit(undefined)
-        }}
-      />
-    </label>
+    <div>
+      <label class="pair">
+        {name}
+        <input
+          aria-invalid={error}
+          aria-describedby={error ? errorId : undefined}
+          value={draft ?? (name === 'Q' ? round(n, 4) : n)}
+          onFocus={(e) => e.currentTarget.select()}
+          onInput={(e) => {
+            edit(e.currentTarget.value)
+            warn(false)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault()
+              const v = round(n + (e.key === 'ArrowUp' ? 1 : -1) * step, 10)
+              if (v >= min && v <= max) set(v)
+              edit(undefined)
+              warn(false)
+            }
+          }}
+          onBlur={() => {
+            if (draft === undefined) return
+            const v = quantity(draft, unit)
+            if (!Number.isFinite(v) || v < min || v > max || (integer && !Number.isInteger(v))) warn(true)
+            else set(v)
+            edit(undefined)
+          }}
+        />
+      </label>
+      {error && (
+        <small role="alert" id={errorId} class="field-error">
+          Enter {integer ? 'a whole number from ' : ''}
+          {min} to {max} {unit}. Previous value retained.
+        </small>
+      )}
+    </div>
   )
 }
 function Range({
@@ -167,22 +189,11 @@ export function Dial({ id }: { id: Key }) {
   const d = spec(id),
     v = value(m.p, id, m.volume)
   const [draft, edit] = useState<string>()
+  const [error, warn] = useState(false)
   const exact = (s: string) => {
-    const match = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(khz|hz|°|deg|%|s)?$/i.exec(s.trim())
-    const suffix = match?.[2]?.toLowerCase()
-    const n = Number(match?.[1]) * (suffix === 'khz' ? 1000 : 1)
-    if (
-      !match ||
-      (suffix &&
-        suffix !== d.unit.toLowerCase() &&
-        !(d.unit === 'Hz' && suffix === 'khz') &&
-        !(suffix === 'deg' && d.unit === '°')) ||
-      !Number.isFinite(n) ||
-      n < d.min ||
-      n > d.max
-    ) {
-      m.notice(`${d.name}: enter ${d.min} to ${d.max} ${d.unit}.`)
-    } else m.dial(id, n)
+    const n = quantity(s, d.unit)
+    if (!Number.isFinite(n) || n < d.min || n > d.max) warn(true)
+    else m.dial(id, n)
     edit(undefined)
   }
   return (
@@ -196,10 +207,14 @@ export function Dial({ id }: { id: Key }) {
           id={`entry-${id}`}
           aria-label={`${d.name} exact`}
           title={d.help}
-          inputMode="decimal"
+          aria-invalid={error}
+          aria-describedby={error ? `error-${id}` : undefined}
           value={draft ?? String(v)}
           onFocus={(e) => e.currentTarget.select()}
-          onInput={(e) => edit(e.currentTarget.value)}
+          onInput={(e) => {
+            warn(false)
+            edit(e.currentTarget.value)
+          }}
           onBlur={() => {
             if (draft !== undefined) exact(draft)
           }}
@@ -217,6 +232,11 @@ export function Dial({ id }: { id: Key }) {
           <RotateCcw />
         </button>
       </div>
+      {error && (
+        <small id={`error-${id}`} role="alert" class="field-error">
+          Enter {d.min} to {d.max} {d.unit}. Previous value retained.
+        </small>
+      )}
       <div class="row">
         <button class="mini" aria-label={`Decrease ${d.name}`} onClick={() => m.nudge(id, -1)}>
           <Minus />
@@ -409,12 +429,12 @@ export function Controls() {
             change={(mode) => change({ mode })}
           />
           <Dial id="level" />
-          <NumberBox name="Holdoff (s)" n={p.holdoff} max={1} set={(holdoff) => change({ holdoff })} />
+          <NumberBox name="Holdoff (s)" unit="s" n={p.holdoff} max={1} set={(holdoff) => change({ holdoff })} />
           <h3>Signal path</h3>
           <Select name="Filter" choices={filters} current={p.filter} change={(filter) => change({ filter })} />
           {p.filter !== 'Bypass' && (
             <>
-              <NumberBox name="Cutoff (Hz)" min={1} n={p.cut} set={(cut) => change({ cut })} />
+              <NumberBox name="Cutoff (Hz)" unit="Hz" min={1} n={p.cut} set={(cut) => change({ cut })} />
               <NumberBox name="Q" min={0.1} max={40} n={p.q} set={(q) => change({ q })} />
             </>
           )}
