@@ -6,8 +6,8 @@ export type Snap = (typeof snaps)[number]
 type Trace = Pick<Reading, 'data' | 'fs' | 'offset'>
 
 export function cursorTime(t: number) {
-  if (Math.abs(t) >= 0.99999995) return `${round(t, 7)} s`
-  if (Math.abs(t) >= 0.0009999995) return `${round(t * 1000, 5)} ms`
+  if (round(Math.abs(t), 7) >= 1) return `${round(t, 7)} s`
+  if (round(Math.abs(t), 9) >= 0.001) return `${round(t * 1000, 5)} ms`
   return `${round(t * 1e6, 3)} µs`
 }
 

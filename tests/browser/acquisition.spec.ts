@@ -109,6 +109,30 @@ test('Normal holds the previous edge through a gain change and Single waits for 
   await expect(status(page)).toContainText('Waiting · untriggered preview')
 })
 
+test('enabling the audio clock cannot rearm an in-flight Single sweep', async ({ page }) => {
+  // Freeze only the worker's wall clock. The actual AudioWorklet takes over
+  // with four buffers, enough to complete the first sweep during activation.
+  await page.route(/\/(?:src\/worker\.ts|assets\/worker-[^/]+\.js)(?:\?.*)?$/, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: `performance.now = () => 0;\n${await response.text()}` })
+  })
+  const p = initial()
+  p.mode = 'Single'
+  p.a.hz = 100
+  await page.goto(preset(p))
+  await button(page, 'Inspect').click()
+  await expect(status(page)).toContainText('Waiting · untriggered preview')
+  const armed = await position(page)
+  await button(page, 'Enable audio').click()
+  await expect(page.locator('.transport .run')).toHaveAccessibleName('Run')
+  await button(page, 'Mute audio').click()
+  await button(page, 'Capture').click()
+  const meta = JSON.parse((await file(page, 'Metadata')).toString())
+  const first = Math.ceil(armed.index / 480) * 480
+  expect(meta.visibleTrace.trigger.sample).toBeCloseTo(first, 5)
+  expect(meta.firstSample + meta.count - first).toBeLessThanOrEqual(183)
+})
+
 test('period marks, trace CSV and raw analysis downloads refer to the same frozen experiment', async ({
   page,
 }) => {
@@ -121,7 +145,8 @@ test('period marks, trace CSV and raw analysis downloads refer to the same froze
   await button(page, 'Mark one period').click()
   await expect(page.locator('.transport .run')).toHaveAccessibleName('Run')
   const panel = page.locator('aside')
-  await expect(panel).toContainText(/Δt 18\d\.\d+ µs · 1\/Δt 5\.\d+ kHz · Δy 0 u \(interpolated\)/)
+  await expect(panel.locator('.metrics')).toContainText(/Period18\d(\.\d{1,3})? µs/)
+  await expect(panel).toContainText(/Δt 18\d(?:\.\d{1,3})? µs · 1\/Δt 5\.\d+ kHz · Δy 0 u \(interpolated\)/)
   await expect(panel).toContainText('Nearest samples:')
   const cursor = field(page, 'Cursor 1 (s)')
   await expect(cursor).toHaveValue(/^\d+(\.\d{1,3})? µs$/)

@@ -807,12 +807,16 @@ export class Lab {
       return
     }
     if (!this.power || this.enabling) return
+    const resume = !this.run
     this.enabling = true
     try {
       await this.monitor.enable(this.worker, () => this.silence())
       if (this.power && !this.p.sampler && !document.hidden) {
         this.muted = false
-        this.running(true)
+        // The initial audio buffers can already complete an armed Single.
+        // Sending another Run after attaching the port would arm it twice.
+        if (resume && !this.run) this.running(true)
+        else this.gain()
       }
     } catch {
       this.notice('Audio unavailable. All measurements work muted.')
@@ -852,7 +856,7 @@ export class Lab {
     else this.move('Bench view')
     this.tab = id === 7 ? 'Spectrum' : 'Scope'
     this.resetProjection()
-    this.running(true)
+    this.run = true
     this.send(true)
     this.persist()
   }

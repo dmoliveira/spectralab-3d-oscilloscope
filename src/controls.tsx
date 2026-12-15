@@ -823,12 +823,12 @@ export function Inspect() {
           RMS: s.rms,
           'AC RMS': s.ac,
           'Crossings (Hz)': s.hz,
-          'Period (s)': s.hz ? 1 / s.hz : null,
+          Period: s.hz ? cursorTime(1 / s.hz) : null,
           'Crest factor': s.rms > 1e-7 ? s.peak / s.rms : null,
         }).map(([k, n]) => (
           <div key={k}>
             {k}
-            <strong>{n === null ? '—' : round(n, 5)}</strong>
+            <strong>{typeof n === 'number' ? round(n, 5) : (n ?? '—')}</strong>
           </div>
         ))}
       </div>
