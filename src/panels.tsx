@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-preact'
 import { lab as m, type Panel } from './lab'
-import { labs, observation } from './lessons'
+import { cancellationFeedback, labs, observation } from './lessons'
 import { Controls, Dial, Inspect, Marks, Maths, NumberBox, TermControl } from './controls'
 import { download, exportData } from './io'
 import { share } from './state'
@@ -140,7 +140,7 @@ function Experiment() {
       {m.passed || m.revealed ? (
         <div class="result">
           <strong>{m.passed ? '✓ Measured successfully' : 'Explanation'}</strong>
-          <p>{l.why}</p>
+          <p>{m.id === 4 && m.passed && r ? cancellationFeedback(r.stats.rms) : l.why}</p>
           <details>
             <summary>Show the maths</summary>
             <p>{l.maths}</p>

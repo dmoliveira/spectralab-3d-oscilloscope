@@ -127,7 +127,7 @@ export const labs: Lab[] = [
     task: 'Add odd harmonics until the RMS error is below 0.16 using at least 10 terms.',
     control: 'terms',
     hints: ['Each new term adds a finer ripple.', 'Try 10 terms, then compare 50 and 100.'],
-    why: 'Higher harmonics sharpen the corners. The overshoot gets narrower but its relative height persists.',
+    why: 'Higher harmonics sharpen the corners. The overshoot gets narrower but its relative height persists. This is the Gibbs phenomenon.',
     maths: 's(t) = (4/π) Σ sin(nωt)/n, for odd n below Nyquist.',
     code: 'Compare the sample sum with a unit square over one 50 Hz period.',
     extend: 'Watch the edge at 100 terms. Why does the ripple stay?',
@@ -282,6 +282,15 @@ export type Reading = {
   revision: number
   offset: number
   epoch: number
+}
+// A Float32 sample can have a few parts in 10^8 of rounding error at peak 0.4.
+// The success threshold is deliberately much wider than numerical silence.
+export const cancellationFloor = 1e-7
+export function cancellationFeedback(rms: number) {
+  if (rms <= cancellationFloor)
+    return 'Complete cancellation. Each positive sample meets an equally negative one. Both sources are still running.'
+  const residual = rms < 0.00001 ? rms.toPrecision(3) : rms.toFixed(5)
+  return `You met the target with ${residual} RMS remaining. Can you find the angle that cancels the signal completely?`
 }
 export function check(id: number, p: Patch, r: Reading, marks: number[]) {
   const { a, b } = p,
