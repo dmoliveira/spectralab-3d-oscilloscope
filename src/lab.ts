@@ -23,6 +23,7 @@ import { Foley } from './audio/foley'
 import { finishesByName, isPortrait, readAppearance, type Appearance } from './appearance'
 import { loadPortraits } from './stickers'
 import { shortcut } from './commands'
+import type { Part } from './parts'
 import { all, remove, save, type Capture, type RecordEntry } from './io'
 
 export type Panel =
@@ -32,6 +33,7 @@ export type Panel =
   | 'Inspect'
   | 'Notebook'
   | 'Guide'
+  | 'Learn'
   | 'Share'
   | 'Visual maths'
   | 'Customise'
@@ -60,7 +62,9 @@ export class Lab {
   cameraMenu = false
   mobile = matchMedia('(max-width: 760px)').matches
   selected?: Key
-  hover?: { key: Key; x: number; y: number }
+  hover?: { id: Part; x: number; y: number; anchor?: HTMLElement }
+  part?: Part
+  beforeLearn?: { panel?: Panel; intro: boolean; selected?: Key; help?: Part }
   id = -1
   hints = 0
   prediction = ''
@@ -109,6 +113,7 @@ export class Lab {
   }
   get view(): View {
     const control = this.lab?.control
+    const learning = this.panel === 'Learn'
     return {
       p: this.p,
       fx: this.fx,
@@ -117,8 +122,12 @@ export class Lab {
       run: this.run,
       volume: this.volume,
       muted: this.muted,
-      highlight:
-        this.panel === 'Experiment' && control && control.includes('.') ? (control as Key) : this.selected,
+      learning,
+      highlight: learning
+        ? (this.hover?.id ?? this.part)
+        : this.panel === 'Experiment' && control && control.includes('.')
+          ? (control as Key)
+          : this.selected,
       marks: this.marks,
       markMode: this.id === 7 ? 'bins' : this.id === 0 || this.panel === 'Inspect' ? 'time' : 'off',
       angle: this.angle,
@@ -180,6 +189,7 @@ export class Lab {
     const media = matchMedia('(max-width: 760px)')
     media.onchange = () => {
       this.mobile = media.matches
+      this.preview()
       this.refresh()
     }
     try {
@@ -199,9 +209,11 @@ export class Lab {
       this.send(true)
       if (/\/(customise|stickers)\.html$/.test(location.pathname)) this.open('Customise')
       if (location.pathname.endsWith('/maths.html')) this.open('Visual maths')
+      if (location.pathname.endsWith('/learn.html')) this.open('Learn')
     }
     window.addEventListener('hashchange', () => this.link())
     window.addEventListener('keydown', (e) => this.keys(e))
+    window.addEventListener('blur', () => this.preview())
     document.addEventListener('click', (e) => {
       if (e.target instanceof Element && e.target.closest('button:not([data-cue]),summary'))
         this.foley.play('button')
@@ -230,6 +242,7 @@ export class Lab {
           button: (id) => this.button(id),
           camera: (c) => this.move(c),
           manual: () => {
+            this.preview()
             if (!this.customCamera || this.cameraMenu) {
               this.customCamera = true
               this.cameraMenu = false
@@ -246,10 +259,8 @@ export class Lab {
               if (key === 'volume') this.dial(key, v)
             }
           },
-          hover: (key, x, y) => {
-            this.hover = key ? { key, x, y } : undefined
-            this.refresh()
-          },
+          hover: (id, x, y) => this.preview(id, x, y),
+          explain: (id) => this.describe(id),
           mark: (id, x) => this.place(id, x),
         },
         this.look,
@@ -373,7 +384,31 @@ export class Lab {
     }, 3400)
     this.refresh()
   }
-  open(panel?: Panel) {
+  preview(id?: Part, x = 0, y = 0, anchor?: HTMLElement) {
+    if (!id && !this.hover) return
+    const changed = id !== this.hover?.id
+    this.hover = id ? { id, x, y, anchor } : undefined
+    if (changed && this.panel === 'Learn') this.bench?.update(this.view)
+    this.refresh()
+  }
+  describe(id?: Part) {
+    if (this.panel !== 'Learn') {
+      this.open('Learn', id)
+      return
+    }
+    this.part = id
+    this.hover = undefined
+    this.paint()
+  }
+  open(panel?: Panel, help?: Part) {
+    if (panel === 'Learn' && this.panel !== 'Learn') {
+      this.beforeLearn = { panel: this.panel, intro: this.intro, selected: this.selected, help }
+      this.part = help ?? this.hover?.id
+    } else if (panel !== 'Learn') {
+      this.part = undefined
+      this.beforeLearn = undefined
+    }
+    this.hover = undefined
     this.panel = panel
     this.cameraMenu = false
     if (panel) this.intro = false
@@ -385,15 +420,28 @@ export class Lab {
     }
     this.paint()
   }
+  closePanel() {
+    const previous = this.beforeLearn
+    if (previous) {
+      this.intro = previous.intro
+      this.selected = previous.selected
+      const id = previous.help ? `explain-${previous.help}` : 'learn'
+      requestAnimationFrame(() => document.getElementById(id)?.focus())
+    }
+    this.open(previous?.panel)
+  }
   toggle(panel: Panel) {
-    this.open(this.panel === panel ? undefined : panel)
+    if (this.panel === panel) this.closePanel()
+    else this.open(panel)
   }
   showCommands(on = true) {
+    this.preview()
     this.cameraMenu = false
     this.commandsOpen = on
     this.refresh()
   }
   move(camera: Camera) {
+    this.preview()
     this.camera = camera
     this.customCamera = false
     this.cameraMenu = false
@@ -586,6 +634,8 @@ export class Lab {
     this.verified = false
     this.intro = false
     this.selected = undefined
+    this.beforeLearn = undefined
+    this.part = undefined
     this.panel = this.lab ? 'Experiment' : undefined
     this.move('Bench view')
     this.tab = id === 7 ? 'Spectrum' : 'Scope'
@@ -725,7 +775,8 @@ export class Lab {
       if (this.cameraMenu) {
         this.cameraMenu = false
         this.refresh()
-      } else if (this.customCamera || this.camera !== 'Bench view') this.move('Bench view')
+      } else if (this.panel === 'Learn') this.closePanel()
+      else if (this.customCamera || this.camera !== 'Bench view') this.move('Bench view')
       else this.open()
       return
     }

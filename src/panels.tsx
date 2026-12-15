@@ -19,6 +19,7 @@ import { Controls, Dial, Inspect, Marks, Maths, NumberBox, TermControl } from '.
 import { download, exportData } from './io'
 import { share } from './state'
 import { Customise } from './customise'
+import { Learn } from './learn'
 
 export const support = 'https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00'
 const repo = 'https://github.com/dmoliveira/spectralab-3d-oscilloscope'
@@ -366,6 +367,9 @@ function Guide() {
   return (
     <>
       <h2>Meet the OS-8800</h2>
+      <button onClick={() => m.open('Learn')}>
+        <Lightbulb /> Learn what each part does · E
+      </button>
       <p>
         The left screen shows amplitude against time. The amber screen shows which frequencies are present. They
         read the same samples.
@@ -415,6 +419,7 @@ const panels: Record<Panel, () => preact.JSX.Element> = {
   Inspect,
   Notebook,
   Guide,
+  Learn,
   Share,
   'Visual maths': Maths,
   Customise,
@@ -424,17 +429,26 @@ export function Drawer({ panel }: { panel: Panel }) {
   return (
     <aside aria-label={panel}>
       <div class="drawerTitle">
-        <strong>{panel}</strong>
+        <strong>{panel === 'Learn' ? 'Learn the instrument' : panel}</strong>
         {m.lab && panel !== 'Experiment' && (
           <button class="link" onClick={() => m.open('Experiment')}>
             Back to lab
           </button>
         )}
-        <button class="mini" aria-label="Close panel" onClick={() => m.open()}>
+        <button class="mini" aria-label="Close panel" onClick={() => m.closePanel()}>
           <X />
         </button>
       </div>
-      <div class="drawerBody" key={panel + m.id}>
+      <div
+        class="drawerBody"
+        key={panel + m.id}
+        onScroll={(event) => {
+          const anchor = m.hover?.anchor
+          if (!anchor || !event.currentTarget.contains(anchor)) return
+          if (anchor.matches(':focus-visible')) m.preview(m.hover?.id, 0, 0, anchor)
+          else m.preview()
+        }}
+      >
         <Body />
       </div>
     </aside>

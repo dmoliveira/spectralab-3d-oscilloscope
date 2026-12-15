@@ -3,6 +3,7 @@ import type { Reading } from './lessons'
 import { db } from './dsp/analysis'
 import { tau, terms } from './dsp/engine'
 import { afterglow, deflection, Grain, unlit } from './phosphor'
+import type { Part } from './parts'
 
 export type View = {
   p: Patch
@@ -12,7 +13,8 @@ export type View = {
   run: boolean
   volume: number
   muted: boolean
-  highlight?: Key
+  learning: boolean
+  highlight?: Key | Part
   marks: number[]
   markMode: 'time' | 'bins' | 'off'
   angle: number

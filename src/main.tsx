@@ -8,6 +8,7 @@ import {
   ChevronDown,
   CircleHelp,
   FlaskConical,
+  GraduationCap,
   Heart,
   Keyboard,
   Maximize,
@@ -33,10 +34,11 @@ import { cameras } from './commands'
 import { Shortcuts } from './shortcuts'
 import { Meter } from './meter'
 import { Tabs } from './controls'
-import { format, spec, value } from './state'
+import { learnEvents, Tooltip } from './learn'
 import '@fontsource/ibm-plex-mono/latin-600.css'
 import './style.css'
 import './bench.css'
+import './learn.css'
 
 function Header() {
   const inLab = m.panel === 'Experiment' || m.panel === 'Guided labs'
@@ -95,6 +97,7 @@ function Header() {
           title="Signal monitor · M"
           aria-label={m.muted ? 'Enable audio' : 'Mute audio'}
           onClick={() => void m.audio()}
+          {...learnEvents('mute')}
         >
           {m.muted ? <VolumeX /> : <Volume2 />}
           <span>{m.muted ? (m.foley.enabled ? 'Signal off' : 'Muted') : 'Sound on'}</span>
@@ -173,13 +176,19 @@ function Bar() {
             data-cue={!m.power || undefined}
             aria-label={m.power ? (m.run ? 'Pause' : 'Run') : 'Power on'}
             onClick={() => (m.power ? m.running(!m.run) : m.button('power'))}
+            {...learnEvents(m.power ? 'run' : 'power')}
           >
             <em class={m.run ? 'live' : ''} />
             <span>{m.power ? (m.run ? 'Running' : 'Paused') : 'Standby'}</span>
             {m.run ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </button>
           {!m.run && m.power && (
-            <button aria-label="Step" title="Advance one sample · ." onClick={() => m.step()}>
+            <button
+              aria-label="Step"
+              title="Advance one sample · ."
+              onClick={() => m.step()}
+              {...learnEvents('step')}
+            >
               <StepForward />
             </button>
           )}
@@ -188,15 +197,32 @@ function Bar() {
             data-cue
             title="Capture · K"
             aria-label="Capture"
-            disabled={!m.power || m.capturing}
+            disabled={m.panel !== 'Learn' && (!m.power || m.capturing)}
             onClick={() => m.take()}
+            {...learnEvents('capture')}
           >
             <CameraIcon />
           </button>
-          <button aria-label="Inspect" title="Inspect · I" onClick={() => m.toggle('Inspect')}>
+          <button
+            aria-label="Inspect"
+            title="Inspect · I"
+            onClick={() => m.toggle('Inspect')}
+            {...learnEvents('inspect')}
+          >
             <ScanLine />
           </button>
         </div>
+        <button
+          id="learn"
+          class="openControls"
+          title="Learn what each part does · E"
+          aria-pressed={m.panel === 'Learn'}
+          aria-keyshortcuts="E"
+          onClick={() => m.toggle('Learn')}
+        >
+          <GraduationCap />
+          Learn
+        </button>
         <button
           class="openControls"
           title="Controls · C"
@@ -240,13 +266,13 @@ function Welcome() {
 function App() {
   const [, update] = useReducer((n) => n + 1, 0)
   m.refresh = () => update(undefined)
-  const h = m.hover,
-    flat = m.fallback || m.mobile
+  const flat = m.fallback || m.mobile
+  const learning = m.panel === 'Learn'
   return (
     <>
       <Header />
       <main
-        class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''} ${m.panel === 'Customise' ? 'styling' : ''}`}
+        class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''} ${m.panel === 'Customise' || learning ? 'styling' : ''}`}
       >
         <div class="workspace" data-room={m.look.room}>
           <Bar />
@@ -254,7 +280,11 @@ function App() {
             <div class="shadow" />
             <canvas
               id="bench"
-              aria-label="Orbitable SpectraLab OS-8800. Use Controls for keyboard operation."
+              aria-label={
+                learning
+                  ? 'Select a part on the OS-8800 or choose it in Learn.'
+                  : 'Orbitable SpectraLab OS-8800. Use Controls for keyboard operation.'
+              }
             />
           </div>
           <div class="flat" hidden={!flat}>
@@ -278,9 +308,11 @@ function App() {
                 hidden={m.tab.toLowerCase() !== id}
                 aria-label={id}
                 onPointerDown={(e) => {
+                  if (learning) return
                   const b = e.currentTarget.getBoundingClientRect()
                   m.place(id, (e.clientX - b.x) / b.width)
                 }}
+                {...learnEvents(id)}
               />
             ))}
           </div>
@@ -299,7 +331,8 @@ function App() {
             <div>
               {!m.fallback && (
                 <>
-                  <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Drag knobs to adjust <b>·</b>
+                  <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b>{' '}
+                  {learning ? 'Click a part to learn' : 'Drag knobs to adjust'} <b>·</b>
                   <button onClick={() => m.move('Bench view')}>
                     <kbd>R</kbd> Recentre
                   </button>
@@ -332,14 +365,7 @@ function App() {
           </footer>
         </div>
         {!!m.panel && <Drawer panel={m.panel} />}
-        {h && !m.mobile && (
-          <div
-            class="tooltip"
-            style={{ left: Math.max(8, Math.min(innerWidth - 204, h.x + 20)), top: Math.max(75, h.y - 54) }}
-          >
-            {spec(h.key).name} · {format(h.key, value(m.p, h.key, m.volume))}
-          </div>
-        )}
+        {m.hover && (m.hover.anchor || learning || !m.mobile) && <Tooltip />}
         <div role="status" class={m.message ? 'toast' : ''}>
           {m.message}
         </div>

@@ -1,10 +1,11 @@
-import { format, type Key, value } from '../state'
+import { format, value } from '../state'
 import type { View } from '../displays'
 import { tau } from '../dsp/engine'
 import type { Finish, Sticker } from '../appearance'
 import { applySticker } from '../stickers'
+import type { Knob, Part } from '../parts'
 
-export const knobs: { x: number; y: number; r: number; key: Key }[] = [
+export const knobs: { x: number; y: number; r: number; key: Knob }[] = [
   { x: 487, y: 77, r: 15, key: 'time' },
   { x: 538, y: 77, r: 15, key: 'gain' },
   { x: 487, y: 153, r: 13, key: 'level' },
@@ -33,6 +34,39 @@ export const screens = [
   { x: 157, y: 119, w: 268, h: 134, id: 'scope' },
   { x: 377, y: 119, w: 150, h: 134, id: 'spectrum' },
 ]
+
+// On the printed faceplate, the label and readout belong to the same control.
+// Use these bounds for both the forgiving Learn hit targets and their outlines.
+type Region = [Part, left: number, top: number, right: number, bottom: number]
+const regions: Region[] = [
+  ['scope', 16, 34, 297, 194],
+  ['spectrum', 298, 34, 460, 194],
+  ['time', 464, 37, 513, 113],
+  ['gain', 513, 37, 562, 113],
+  ['level', 464, 123, 513, 190],
+  ['trigger', 513, 123, 562, 190],
+  ['mix', 438, 202, 499, 245],
+  ['mute', 438, 245, 499, 287],
+  ['volume', 499, 202, 561, 287],
+  ['rate', 355, 8, 416, 30],
+  ['run', 419, 8, 478, 30],
+  ['power', 486, 8, 554, 30],
+]
+for (const ch of ['a', 'b'] as const) {
+  const y = ch === 'a' ? 202 : 246
+  regions.push(
+    [ch, 18, y, 54, y + 41],
+    [ch === 'a' ? 'shapeA' : 'shapeB', 54, y, 107, y + 41],
+    [`${ch}.hz`, 107, y, 209, y + 41],
+    [`${ch}.peak`, 209, y, 281, y + 41],
+    [`${ch}.phase`, 281, y, 352, y + 41],
+    [`${ch}.offset`, 352, y, 429, y + 41],
+  )
+}
+export function partAt(x: number, y: number) {
+  if (x >= 464 && x <= 562 && y >= 115 && y < 123) return 'trigger'
+  return regions.find(([, l, t, r, b]) => x >= l && x <= r && y >= t && y <= b)?.[0]
+}
 export const colours = { a: '#127770', b: '#b86c12', dark: '#242927', case: '#dcd9c9' }
 type C = CanvasRenderingContext2D
 export function surface(w: number, h: number, scale = 4) {
@@ -220,6 +254,23 @@ export function plate(finish: Finish, sticker: Sticker) {
 }
 export function readouts(c: C, v: View, finish: Finish) {
   c.clearRect(0, 0, 580, 300)
+  if (v.learning && v.highlight) {
+    const region = regions.find(([id]) => id === v.highlight)
+    if (region) {
+      const [, l, t, r, b] = region
+      c.save()
+      c.beginPath()
+      c.roundRect(l, t, r - l, b - t, 3)
+      c.strokeStyle = '#291706'
+      c.lineWidth = 3.5
+      c.stroke()
+      c.strokeStyle = finish.accent
+      c.lineWidth = 2
+      c.stroke()
+      c.restore()
+    }
+  }
+  if (!v.power) return
   const ink = finish.dark ? '#f2f6fb' : colours.dark
   for (const [i, ch] of (['a', 'b'] as const).entries()) {
     const y = 225 + i * 44,

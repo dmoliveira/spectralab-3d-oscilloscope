@@ -5,13 +5,15 @@ import { clamp, normal, position, spec, value, type Key } from '../state'
 import type { Displays, View } from '../displays'
 import { finishesByName, type Appearance, type Finish, type Sticker } from '../appearance'
 import { applySticker } from '../stickers'
-import { buttonFace, buttons, knobs, plate, readouts, screens, surface, text } from './panel'
+import { isKnob, isPart, type Knob, type Part } from '../parts'
+import { buttonFace, buttons, knobs, partAt, plate, readouts, screens, surface, text } from './panel'
 
 export type Camera = 'Bench view' | 'Front' | 'Orbit' | 'Main CRT' | 'Spectrum' | 'Controls' | 'Rear'
 export type Actions = {
   button: (id: string) => void
   dial: (key: Key, n: number, stage: 'start' | 'drag' | 'end' | 'cancel') => void
-  hover: (key: Key | undefined, x: number, y: number) => void
+  hover: (id: Part | undefined, x: number, y: number) => void
+  explain: (id: Part) => void
   focus: (key: Key) => void
   camera: (camera: Camera) => void
   manual: () => void
@@ -289,8 +291,10 @@ export class Bench {
     this.rearMap = label.material.map as T.Texture
     const finish = finishesByName[look.finish]
     this.finishCase(finish)
-    this.frontMap = decal(scene, 290, 150, 0, 580, 300, plate(finish, look.front).canvas).material
-      .map as T.Texture
+    const faceplate = decal(scene, 290, 150, 0, 580, 300, plate(finish, look.front).canvas)
+    faceplate.name = 'faceplate'
+    this.parts.push(faceplate)
+    this.frontMap = faceplate.material.map as T.Texture
     this.panel = decal(scene, 290, 150, 0.3, 580, 300, this.read.canvas, false, true).material
     disc(scene, 144, 130.6, 181, 3.6, 1.8, rubber)
     disc(scene, 144, 130.6, 182, 2.5, 2, this.led, 2.1)
@@ -386,14 +390,14 @@ export class Bench {
   }
   update(v: View) {
     this.state = v
-    const serial = JSON.stringify([v.p, v.run, v.volume, v.muted, v.highlight, v.power])
+    const serial = JSON.stringify([v.p, v.run, v.volume, v.muted, v.highlight, v.power, v.learning])
     if (serial !== this.previous) {
       this.previous = serial
       for (const { pivot, k, light } of this.dials) {
         pivot.rotation.z = (0.5 - position(k.key, value(v.p, k.key, v.volume))) * Math.PI * 1.5
         light.visible = v.highlight === k.key
       }
-      if (v.power && this.panel.map) {
+      if ((v.power || v.learning) && this.panel.map) {
         readouts(this.read, v, finishesByName[this.look.finish])
         this.panel.map.needsUpdate = true
       }
@@ -407,7 +411,7 @@ export class Bench {
         }
       }
     }
-    this.panel.opacity = v.charge
+    this.panel.opacity = v.learning && !v.power ? 1 : v.charge
     this.led.color.set(v.run || !v.power ? '#57ff83' : '#ffac50').lerp(this.off, 1 - v.charge ** 2)
     for (const m of this.maps) m.needsUpdate = true
     this.render()
@@ -520,7 +524,11 @@ export class Bench {
       this.camera,
     )
     const hit = this.ray.intersectObjects(this.parts, false)[0]
-    return { id: hit?.object.name || '', u: hit?.uv?.x ?? 0 }
+    const name = hit?.object.name
+    if (this.state.learning && name === 'faceplate' && hit.uv) {
+      return { id: partAt(hit.uv.x * 580, (1 - hit.uv.y) * 300), u: hit.uv.x }
+    }
+    return { id: name && isPart(name) ? name : undefined, u: hit?.uv?.x ?? 0 }
   }
   interaction() {
     const { canvas, actions } = this
@@ -530,20 +538,21 @@ export class Bench {
           x: number
           y: number
           startY: number
-          id: string
-          key?: Key
+          id?: Part
+          key?: Knob
+          learning: boolean
           u: number
           shift: boolean
           moved: boolean
           orig: number
         }
       | undefined
-    const isDial = (id: string): id is Key => knobs.some((k) => k.key === id)
     canvas.onpointerdown = (e) => {
       if (drag || e.button !== 0) return
       ++this.motion
       const { id } = this.pick(e),
-        key = isDial(id) ? id : undefined
+        learning = this.state.learning,
+        key = !learning && id && isKnob(id) ? id : undefined
       const orig = key ? value(this.state.p, key, this.state.volume) : 0
       drag = {
         pointer: e.pointerId,
@@ -552,27 +561,30 @@ export class Bench {
         startY: e.clientY,
         id,
         key,
+        learning,
         u: key ? position(key, orig) : 0,
         shift: e.shiftKey,
         moved: false,
         orig,
       }
       canvas.setPointerCapture(e.pointerId)
-      this.press(id, true)
+      if (id && !learning) this.press(id, true)
       if (key) actions.dial(key, orig, 'start')
     }
     canvas.onpointermove = (e) => {
       if (!drag) {
         const { id } = this.pick(e)
-        canvas.style.cursor = isDial(id) ? 'ns-resize' : id ? 'pointer' : 'grab'
-        actions.hover(isDial(id) ? id : undefined, e.clientX, e.clientY)
+        const learning = this.state.learning
+        const dial = id && isKnob(id)
+        canvas.style.cursor = !id ? 'grab' : learning ? 'help' : dial ? 'ns-resize' : 'pointer'
+        if (e.pointerType !== 'touch') actions.hover(learning || dial ? id : undefined, e.clientX, e.clientY)
         return
       }
       if (e.pointerId !== drag.pointer) return
       const d = drag,
         dx = e.clientX - d.x,
         dy = e.clientY - d.y
-      if (!d.moved && Math.hypot(dx, dy) < 2) return
+      if (!d.moved && Math.hypot(dx, dy) < (d.learning ? 7 : 2)) return
       d.moved = true
       if (d.key) {
         if (d.shift !== e.shiftKey) {
@@ -595,13 +607,14 @@ export class Bench {
       if (!drag || drag.pointer !== e.pointerId) return
       const d = drag
       drag = undefined
-      this.press(d.id, false)
+      if (d.id && !d.learning) this.press(d.id, false)
       this.quality(false)
       if (d.key) {
         actions.dial(d.key, d.orig, 'end')
-        if (!d.moved) actions.focus(d.key)
-      } else if (!d.moved && d.id) {
-        if (['scope', 'spectrum'].includes(d.id)) actions.mark(d.id, this.pick(e).u)
+        if (!d.moved && !this.state.learning) actions.focus(d.key)
+      } else if (!d.moved && d.id && d.learning === this.state.learning) {
+        if (d.learning) actions.explain(d.id)
+        else if (['scope', 'spectrum'].includes(d.id)) actions.mark(d.id, this.pick(e).u)
         else actions.button(d.id)
       }
       canvas.releasePointerCapture(e.pointerId)
@@ -611,7 +624,7 @@ export class Bench {
       if (!drag) return
       const d = drag
       drag = undefined
-      this.press(d.id, false)
+      if (d.id && !d.learning) this.press(d.id, false)
       this.quality(false)
       if (d.key) actions.dial(d.key, d.orig, 'cancel')
       if (canvas.hasPointerCapture(d.pointer)) canvas.releasePointerCapture(d.pointer)
@@ -626,10 +639,11 @@ export class Bench {
       if (!drag) actions.hover(undefined, 0, 0)
     }
     canvas.ondblclick = (e) => {
+      if (this.state.learning) return
       const { id } = this.pick(e)
       if (id === 'scope' || id === 'spectrum') actions.camera(id === 'scope' ? 'Main CRT' : 'Spectrum')
       if (!id) actions.camera('Bench view')
-      if (isDial(id)) {
+      if (id && isKnob(id)) {
         actions.dial(id, spec(id).initial, 'start')
         actions.dial(id, spec(id).initial, 'drag')
         actions.dial(id, 0, 'end')
