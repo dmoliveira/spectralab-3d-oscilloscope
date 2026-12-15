@@ -11,6 +11,7 @@ import {
   GraduationCap,
   Heart,
   Keyboard,
+  PanelsTopLeft,
   Maximize,
   Minus,
   Mouse,
@@ -36,10 +37,12 @@ import { Shortcuts } from './shortcuts'
 import { Meter } from './meter'
 import { Tabs } from './controls'
 import { learnEvents, Tooltip } from './learn'
+import { LayoutBar, Readings, screenEvents, SignalNote } from './workspace'
 import '@fontsource/ibm-plex-mono/latin-600.css'
 import './style.css'
 import './bench.css'
 import './learn.css'
+import './workspace.css'
 
 function Header() {
   const inLab = m.panel === 'Experiment' || m.panel === 'Guided labs'
@@ -111,7 +114,7 @@ function Bar() {
   return (
     <div class="bar">
       <div class="group views">
-        {!m.fallback && (
+        {!m.fallback && !m.expanded && (
           <>
             <button
               class="view"
@@ -160,6 +163,16 @@ function Bar() {
             </button>
           </>
         )}
+        <button
+          class="layout-toggle"
+          aria-label={m.expanded ? 'Return to bench' : 'Analysis'}
+          title={m.expanded ? 'Return to bench · W' : 'Expand the displays · W'}
+          aria-keyshortcuts="W"
+          onClick={() => m.arrange(m.expanded ? 'Bench' : 'Analysis')}
+        >
+          <PanelsTopLeft />
+          <span>{m.expanded ? 'Bench' : 'Analysis'}</span>
+        </button>
         <button
           class="math"
           aria-label="Visual maths"
@@ -267,17 +280,18 @@ function Welcome() {
 function App() {
   const [, update] = useReducer((n) => n + 1, 0)
   m.refresh = () => update(undefined)
-  const flat = m.fallback || m.mobile
+  const flat = m.expanded || m.fallback || m.mobile
   const learning = m.panel === 'Learn'
   return (
     <>
       <Header />
       <main
-        class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''} ${m.panel === 'Customise' || learning ? 'styling' : ''}`}
+        class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''} ${m.expanded ? 'expanded' : m.panel === 'Customise' || learning ? 'styling' : ''}`}
       >
         <div class="workspace" data-room={m.look.room}>
           <Bar />
-          <div class="stage">
+          {m.expanded && <LayoutBar />}
+          <div class="stage" hidden={m.expanded}>
             <div class="shadow" />
             <canvas
               id="bench"
@@ -288,36 +302,40 @@ function App() {
               }
             />
           </div>
-          <div class="flat" hidden={!flat}>
-            <Tabs
-              choices={['Scope', 'Spectrum', 'Maths']}
-              active={m.tab}
-              select={(t) => {
-                if (t === 'Maths') {
-                  m.tab = 'Scope'
-                  m.open('Visual maths')
-                } else {
-                  m.tab = t
-                  m.refresh()
-                }
-              }}
-            />
-            {(['scope', 'spectrum'] as const).map((id) => (
-              <canvas
-                key={id}
-                id={id}
-                hidden={m.tab.toLowerCase() !== id}
-                aria-label={id}
-                onPointerDown={(e) => {
-                  if (learning) return
-                  const b = e.currentTarget.getBoundingClientRect()
-                  m.place(id, (e.clientX - b.x) / b.width)
+          <SignalNote />
+          <div
+            class="flat"
+            hidden={!flat}
+            data-screen={m.screen}
+            style={{ '--split': `${m.split}fr ${100 - m.split}fr` }}
+          >
+            {!m.expanded && (
+              <Tabs
+                choices={['Scope', 'Spectrum', 'Maths']}
+                active={m.tab}
+                select={(t) => {
+                  if (t === 'Maths') {
+                    m.tab = 'Scope'
+                    m.open('Visual maths')
+                  } else {
+                    m.tab = t
+                    m.refresh()
+                  }
                 }}
-                {...learnEvents(id)}
               />
+            )}
+            {(['scope', 'spectrum'] as const).map((id) => (
+              <div
+                class="screen"
+                key={id}
+                hidden={m.expanded ? m.screen !== 'split' && m.screen !== id : m.tab.toLowerCase() !== id}
+              >
+                <canvas id={id} aria-label={id} {...screenEvents(id)} {...learnEvents(id)} />
+              </div>
             ))}
+            {m.expanded && <Readings />}
           </div>
-          <div class={`bottom ${m.look.meter && !m.intro ? 'with-meter' : ''}`}>
+          <div class={`bottom ${m.look.meter && !m.intro ? 'with-meter' : ''}`} hidden={m.expanded}>
             {m.look.meter && !m.intro && (!m.mobile || !m.panel) && <Meter />}
             {m.intro ? (
               <Welcome />
@@ -330,15 +348,17 @@ function App() {
           </div>
           <footer>
             <div>
-              {!m.fallback && (
-                <>
-                  <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b>{' '}
-                  {learning ? 'Click a part to learn' : 'Drag knobs to adjust'} <b>·</b>
-                  <button onClick={() => m.move('Bench view')}>
-                    <kbd>R</kbd> Recentre
-                  </button>
-                </>
-              )}
+              {m.expanded
+                ? 'W · Return to bench   /   I · Inspect   /   F · FFT settings'
+                : !m.fallback && (
+                    <>
+                      <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b>{' '}
+                      {learning ? 'Click a part to learn' : 'Shift-drag for fine adjustment'} <b>·</b>
+                      <button onClick={() => m.move('Bench view')}>
+                        <kbd>R</kbd> Recentre
+                      </button>
+                    </>
+                  )}
             </div>
             <button
               aria-label="Shortcuts"

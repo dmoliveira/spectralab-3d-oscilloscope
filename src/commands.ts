@@ -19,7 +19,14 @@ const openSection = (section: Section) => (m: Lab) => {
   m.open('Controls')
 }
 function view(name: string, keys: string[], run: Command['run'], repeat = false): Command {
-  return { group: 'Camera views', name, keys, run, repeat, available: camera }
+  return {
+    group: 'Camera views',
+    name,
+    keys,
+    run,
+    repeat,
+    available: (m) => camera(m) && (!repeat || !m.expanded),
+  }
 }
 function panel(name: string, key: string, run: Command['run']): Command {
   return { group: 'Workspace', name, keys: [key], run }
@@ -43,6 +50,17 @@ export const commands: Command[] = [
   view('Tilt up', ['arrowup'], (m) => m.bench?.orbit(0, 0.08), true),
   view('Tilt down', ['arrowdown'], (m) => m.bench?.orbit(0, -0.08), true),
   panel('Controls', 'c', (m) => m.toggle('Controls')),
+  panel('Analysis / return to bench', 'w', (m) => m.arrange(m.expanded ? 'Bench' : 'Analysis')),
+  panel('Expand scope', 'shift+s', (m) => m.arrange('Analysis', 'scope')),
+  panel('Expand spectrum', 'shift+f', (m) => m.arrange('Analysis', 'spectrum')),
+  panel('Mathematics workspace', 'shift+w', (m) => m.arrange('Mathematics', 'scope')),
+  panel('Learning workspace', 'shift+l', (m) => m.arrange('Learning')),
+  action(
+    'Auto Set',
+    'u',
+    (m) => m.fit(),
+    (m) => m.power && !!m.current,
+  ),
   panel('Learn · explain instrument parts', 'e', (m) => m.toggle('Learn')),
   panel('Channel A', 'a', openSection('A')),
   panel('Channel B', 'b', openSection('B')),

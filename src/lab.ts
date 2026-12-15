@@ -637,18 +637,6 @@ export class Lab {
     this.open('Controls')
     requestAnimationFrame(() => document.getElementById(`entry-${key}`)?.focus())
   }
-  place(id: string, u: number) {
-    if (this.view.markMode === 'off') return
-    if (id === 'scope' && this.view.markMode === 'time') {
-      this.setMark(this.nextMark, round(clamp((u * 268 - 9) / 250, 0, 1) * 10 * this.p.time, 6))
-    } else if (id === 'spectrum' && this.id === 7 && this.current) {
-      const { fs, fft } = this.current
-      const x = clamp((u * 150 - 20) / 122, 0, 1),
-        f = Math.min(fs / 2, this.p.span)
-      this.setMark(this.nextMark, round(this.p.log ? fft.df * (f / fft.df) ** x : f * x, 1))
-    } else return
-    this.nextMark = 1 - this.nextMark
-  }
   point(id: string, u: number, v: number, stage: 'start' | 'move' | 'end' | 'cancel') {
     const r = this.current
     if (stage === 'end' || stage === 'cancel') {
