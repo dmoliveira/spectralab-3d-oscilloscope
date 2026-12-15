@@ -53,7 +53,7 @@ export class Lab {
   camera: Camera = 'Bench view'
   customCamera = false
   tab = 'Scope'
-  intro = true
+  intro = !this.look.meter
   fallback = false
   cameraMenu = false
   mobile = matchMedia('(max-width: 760px)').matches
@@ -170,7 +170,8 @@ export class Lab {
         performance.now() - this.lastPaint >= 140
       if (!steady) this.paint()
       else if (grain) this.draw()
-      if (steady && (passed !== this.passed || this.panel === 'Inspect')) this.refresh()
+      const meterChange = this.look.meter && last?.stats.rms.toFixed(3) !== this.current?.stats.rms.toFixed(3)
+      if (steady && (passed !== this.passed || this.panel === 'Inspect' || meterChange)) this.refresh()
     }
     this.worker.onerror = () => this.notice('Sample engine unavailable. Reload the laboratory.')
     const media = matchMedia('(max-width: 760px)')

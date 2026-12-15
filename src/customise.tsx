@@ -3,6 +3,7 @@ import { Ban, Check, RotateCcw } from 'lucide-preact'
 import { finishes, finishesByName, original, rooms, stickers, type Finish, type Sticker } from './appearance'
 import { printSticker } from './stickers'
 import { lab as m } from './lab'
+import { Meter } from './meter'
 
 function Miniature({ finish: f }: { finish: Finish }) {
   return (
@@ -97,6 +98,11 @@ export function Customise() {
         ))}
       </div>
       <h3>Bench effects</h3>
+      <label class="pair">
+        Pocket RMS meter
+        <input type="checkbox" checked={look.meter} onChange={() => m.customise({ meter: !look.meter })} />
+      </label>
+      {m.mobile && look.meter && <Meter />}
       <label class="pair">
         Mechanical sounds
         <input type="checkbox" checked={m.foley.enabled} onChange={() => void m.toggleSounds()} />

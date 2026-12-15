@@ -29,6 +29,7 @@ import {
 } from 'lucide-preact'
 import { lab as m, type Panel } from './lab'
 import { Drawer, support } from './panels'
+import { Meter } from './meter'
 import { Tabs } from './controls'
 import { format, spec, value } from './state'
 import '@fontsource/ibm-plex-mono/latin-600.css'
@@ -262,7 +263,8 @@ function App() {
               />
             ))}
           </div>
-          <div class="bottom">
+          <div class={`bottom ${m.look.meter && !m.intro ? 'with-meter' : ''}`}>
+            {m.look.meter && !m.intro && (!m.mobile || !m.panel) && <Meter />}
             {m.intro ? (
               <Welcome />
             ) : m.lab && m.panel !== 'Experiment' ? (

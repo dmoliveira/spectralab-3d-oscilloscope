@@ -107,6 +107,64 @@
 .badges button:hover canvas {
   transform: rotate(2deg) scale(1.08);
 }
+.bottom.with-meter {
+  gap: 12px;
+  min-height: 84px;
+}
+button.meter {
+  align-self: center;
+  padding: 6px 12px 6px 6px;
+  gap: 12px;
+  border: 2px solid #141719;
+  border-radius: 10px;
+  background: linear-gradient(#383d40, #1c2022);
+  box-shadow:
+    0 6px 13px #08060799,
+    inset 0 1px #ffffff42;
+  font-family: var(--mono);
+  animation: lift 0.2s ease-out;
+}
+.meter svg {
+  width: 130px;
+  height: 54px;
+  border-radius: 4px;
+  background: linear-gradient(#cabb95, #fff4c9 24%, #f3ddab);
+  box-shadow:
+    inset 0 3px 7px #40221880,
+    0 1px #ffffff61;
+  font-size: 9px;
+  fill: #40301d;
+}
+.meter .needle {
+  transform-origin: 65px 74px;
+  transition: transform 0.32s cubic-bezier(0.24, 0.76, 0.4, 1.24);
+}
+.meter span {
+  display: grid;
+  gap: 3px;
+  min-width: 82px;
+}
+.meter small {
+  font-size: 11px;
+  color: #cecfca;
+}
+.meter strong {
+  color: #8effbd;
+  background: #0a1617;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 15px;
+}
+.meter .over {
+  color: #ff9e70;
+}
+@media (max-width: 950px) {
+  .bottom.with-meter {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+}
 @keyframes lift {
   from {
     opacity: 0;
