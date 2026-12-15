@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+test('visual presets restore a customised experiment and reset to the lesson independently', async ({
+  page,
+}) => {
+  await page.goto('./#lab=5')
+  const field = page.getByLabel('B Phase exact')
+  await field.fill('135')
+  await field.press('Enter')
+  await page.keyboard.press('x')
+  await button(page, 'Sine helix').click()
+  await button(page, 'Advance 15°').click()
+  await expect(page.getByText(/A angle: 15°/)).toBeVisible()
+  await page.keyboard.press('[')
+  await page.keyboard.press('[')
+  await expect(page.getByText(/A angle: 345°/)).toBeVisible()
+  await button(page, 'Reset view').click()
+  await expect(page.getByText(/A angle: 0°/)).toBeVisible()
+  await button(page, 'Restore experiment').click()
+  await expect(field).toHaveValue('135')
+  await button(page, 'Reset to defaults').click()
+  await expect(field).toHaveValue('0')
+  await button(page, 'Undo').click()
+  await expect(field).toHaveValue('135')
+  await button(page, 'Back to lab').click()
+  await expect(field).toHaveValue('135')
+})
+
+test('camera shortcuts, palette search and typing in the notebook', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 reference')
+  await page.goto('./?diagnostics=1')
+  const camera = () =>
+    page
+      .locator('#bench')
+      .evaluate((el) =>
+        (
+          el as HTMLCanvasElement & { inspectPart?: (id: string) => { camera: number[]; calls: number } }
+        ).inspectPart?.('b.phase'),
+      )
+  await expect.poll(async () => (await camera())?.calls).toBeGreaterThan(0)
+  const pose = async () => (await camera())?.camera.map((n) => n.toFixed(4))
+  const start = await pose()
+  await page.keyboard.press('6')
+  await expect.poll(async () => (await camera())?.camera[2]).toBeLessThan(0)
+  await page.keyboard.press('0')
+  await expect.poll(pose).toEqual(start)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('=')
+  await expect.poll(pose).not.toEqual(start)
+  await page.keyboard.press('r')
+  await expect.poll(pose).toEqual(start)
+  // With reduced motion, both tubes should go completely dark on the first frame.
+  const pixel = () =>
+    page
+      .locator('#scope,#spectrum')
+      .evaluateAll((screens) =>
+        screens.map((s) => (s as HTMLCanvasElement).getContext('2d')?.getImageData(150, 80, 1, 1).data[1]),
+      )
+  const lit = await pixel()
+  await page.keyboard.press('p')
+  await expect(button(page, 'Power on')).toBeVisible()
+  const off = await pixel()
+  expect(off[0]).toBe(off[1])
+  expect(off).not.toEqual(lit)
+  await page.keyboard.press('p')
+  await expect.poll(pixel).toEqual(lit)
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('combobox', { name: 'Search commands' })
+  await expect(search).toBeFocused()
+  await search.fill('notebook')
+  await search.press('Enter')
+  const notes = page.getByLabel('Lab notes')
+  await notes.pressSequentially('tr6x?pm')
+  await expect(notes).toHaveValue('tr6x?pm')
+  await expect(button(page, 'Enable audio')).toBeVisible()
+  await expect(button(page, 'Pause')).toBeVisible()
+  // The camera fits the available width; compare at the same viewport as the initial pose.
+  await button(page, 'Close panel').click()
+  await expect.poll(pose).toEqual(start)
+})
+
+test('bench style persists locally; mechanical sounds and the tone start off', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 and audio reference')
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.goto('./')
+  await button(page, 'Customise').click()
+  await button(page, 'Midnight').click()
+  await button(page, 'Night shift').click()
+  await button(page, 'front sticker: Orbit').click()
+  await button(page, 'Rear').click()
+  await button(page, 'rear sticker: Bolt').click()
+  await page.getByLabel('Pocket RMS meter').check()
+  await expect(page.locator('.meter')).toContainText('0.28')
+  const sounds = page.getByLabel('Mechanical sounds', { exact: true })
+  await sounds.check()
+  await expect(page.getByLabel('Mechanical volume')).toBeVisible()
+  await expect(button(page, 'Enable audio')).toBeVisible()
+  await page.reload()
+  await button(page, 'Customise').click()
+  await expect(sounds).not.toBeChecked()
+  await expect(button(page, 'Midnight')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.workspace')).toHaveAttribute('data-room', 'Night shift')
+  await expect(button(page, 'front sticker: Orbit')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Rear').click()
+  await expect(button(page, 'rear sticker: Bolt')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Reset style').click()
+  await expect(button(page, 'Classic')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.workspace')).toHaveAttribute('data-room', 'Workshop')
+  expect(await page.evaluate(() => document.body.scrollWidth - innerWidth)).toBe(0)
+})
