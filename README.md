@@ -18,6 +18,8 @@ Can two speakers playing the same note add up to silence? Turn a physical dial o
 
 SpectraLab runs a **dual-channel oscilloscope**, **FFT spectrum analyser** and **signal generator** in your browser. Use it to learn waves, sound, Fourier analysis and digital signal processing (DSP). No account, microphone or installation required. Sound starts muted.
 
+**New to oscilloscopes?** Open [Learn](https://dmoliveira.github.io/spectralab-3d-oscilloscope/learn.html) (`E`). Point to a part or tab through the list for a hint. Select a screen, button or knob for an explanation and an example. Try the practice sliders for frequency, peak, phase and offset without changing your experiment. Press `Esc` to return.
+
 ## 🧪 Try a one-minute experiment
 
 1. [Start phase cancellation](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5). Both generators produce a 440 Hz sine with peak 0.4. Predict what changing only the timing will do.
