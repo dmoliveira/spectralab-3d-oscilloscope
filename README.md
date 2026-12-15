@@ -10,7 +10,7 @@
 [![MIT](https://img.shields.io/badge/Licence-MIT-66c6e3)](LICENSE)
 [![Donate via Stripe](https://img.shields.io/badge/Stripe-Support_this_lab-635bff?logo=stripe&logoColor=white)](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00)
 
-**[Launch SpectraLab](https://dmoliveira.github.io/spectralab-3d-oscilloscope/) · [First experiment](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5) · [Lab book](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html) · [Teacher guide](docs/teaching.md)**
+**[Launch SpectraLab](https://dmoliveira.github.io/spectralab-3d-oscilloscope/) · [Analysis workspace](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.html) · [First experiment](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5) · [Lab book](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html) · [Teacher guide](docs/teaching.md)**
 
 </div>
 
@@ -30,6 +30,13 @@ SpectraLab runs a **dual-channel oscilloscope**, **FFT spectrum analyser** and *
 | Two active sources cancel | A small tuning change creates beats |
 |:--:|:--:|
 | [![Live phase cancellation with component traces and a zero sum](docs/images/cancellation.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5) | [![Six envelope maxima over three seconds](docs/images/beats.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6) |
+
+## Where did the peak go?
+
+1. Open [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.html) or press `W` at the bench. If a guided experiment resumed, choose **Leave lab** to keep its signal and explore freely.
+2. Choose **Try a signal… → Hidden peak**. The generator is at 1,132.18 Hz, but the spectrum is locked at 1 kHz. Choose **Show peak**, then expand the amber display. Compare the generator, measured bin 193 at 1,130.859375 Hz and interpolated estimate.
+3. Compare **Between bins** with **On a bin**. Both have unit peak. Why does only the 750 Hz tone read 0 dB? Open **FFT → Why does the bin differ?**
+4. Predict what happens if you **Sample 750 Hz at 1 kHz**. Look for the 250 Hz alias. **Capture** freezes the samples; **Share** creates a muted, reproducible preset.
 
 ## 📚 Learn by measuring
 
@@ -53,9 +60,10 @@ Each link opens the instrument with a reproducible starting patch. Predict, adju
 
 ## 🔭 Explore the bench
 
-- **Rotate and zoom.** Drag the case, scroll, or use the camera menu. Double-click a CRT for detail. Press `R` or double-click the case to recentre. Click a knob for exact entry, or hold Shift while dragging for fine changes.
+- **Rotate and zoom.** Drag the case, scroll, or use the camera menu. Double-click a CRT to expand it. Press `W` to return to the same camera or `R` to recentre. Shift-drag a knob for fine changes, double-click to reset or click for exact entry such as `2.5k` or `π/2`.
 - **Generate and combine.** Sine, cosine, square, triangle, saw, pulse, seeded white noise, linear chirp and Fourier square. Add, subtract or multiply. Apply a low-pass, high-pass, band-pass or notch biquad.
-- **Analyse.** Select 256–65,536 samples, four windows, log or linear frequency, dB, peak or power density. Inspect raw levels, crossing rate and individual bins.
+- **Fit and measure.** Use **Auto Set** (`U`) to fit the scales, trigger and spectrum. **Inspect** (`I`) lets you drag or type time and amplitude cursors, snap to nearby features, mark one period and magnify the samples.
+- **Analyse.** Select 256–65,536 samples, four windows, log or linear frequency, dB, peak or power density. Drag a frequency band to zoom. Auto follows prominent peaks; Locked keeps the range through Auto Set.
 - **Visualise.** Open [ƒ(x) Visual maths](https://dmoliveira.github.io/spectralab-3d-oscilloscope/maths.html) (`X`) for ten equation presets and live formulae. Step the illustration by 15° without changing pitch. **Restore experiment** returns to your original settings; **Reset to defaults** loads the starting lab or instrument.
 - **Save and share.** Capture a frame, annotate in Notebook, save named snapshots locally or export CSV, metadata, float WAV, PNG, Markdown and JSON. Shared URLs carry settings only.
 - **Use the keyboard.** Press `?` or `Ctrl/⌘ K` to find and run a command. `0`–`6` recall camera views, `A` and `B` jump to channel controls, `Space` pauses, `.` steps one sample and `K` captures. See the [shortcut guide](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html#shortcuts). A Canvas 2D view works without WebGL.
@@ -66,7 +74,7 @@ Each link opens the instrument with a reproducible starting patch. Predict, adju
 
 Open [Customise](https://dmoliveira.github.io/spectralab-3d-oscilloscope/customise.html) (`T`) to mix six instrument skins with six backgrounds. Pick a different [case sticker](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html) for the front and rear from four classics and [nine illustrated designs](public/stickers.webp). Press `6` to see the signed [rear plate](docs/images/rear.webp) or `V` for a moving-needle RMS meter. Your choices stay in this browser.
 
-Try `P` to watch the tubes warm up and fade. Adjust CRT grain or use clean precision mode (`H`). Mechanical sounds (`Shift M`) and the signal monitor (`M`) start off and operate independently.
+Click the power rocker or press `P` to watch the tubes warm up and fade. Switch back on during discharge to reverse the fade. Reduced motion and clean precision mode (`H`) skip the transition. Mechanical sounds (`Shift M`) and the signal monitor (`M`) start off and operate independently.
 
 [![Orchid instrument, sunset sticker and pocket meter on the Night shift bench](docs/images/customise.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/customise.html)
 
@@ -77,6 +85,8 @@ Try `P` to watch the tubes warm up and fade. Adjust CRT grain or use clean preci
 Download a solved [phase preset](public/examples/opposite-sines.json) or [three-second beat preset](public/examples/beat-spectrum.json). Use **Notebook → Import preset**, press **Capture**, then download **CSV** and **Metadata**. The [engineering guide](docs/engineering.md) explains the sample clock, FFT scaling and independent [NumPy check](docs/reproduce.py).
 
 At 48 kHz, an 8,192-sample FFT has 5.859375 Hz spacing. A 440 Hz generator peaks near bin 75 at 439.453125 Hz. Try changing the FFT size before deciding that the generator is out of tune.
+
+`npm test` compares the engine with [independent NumPy/SciPy values](tests/unit/reference.json). See [regenerating the fixtures](docs/engineering.md#reference-fixtures) for the inputs, tolerances and command.
 
 ## 🛠️ Run locally
 

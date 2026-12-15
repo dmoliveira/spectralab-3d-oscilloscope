@@ -27,7 +27,7 @@ flowchart LR
 
 ## Bench effects
 
-The optional pocket meter reads the same result RMS and interval as Inspect. The analogue scale ends at 1 u; the digital value reports over-range readings. Power changes stop or start acquisition immediately. An exponential charge envelope drives the LED, readouts, vertical deflection and phosphor afterglow. Reversing the switch mid-fade continues from the current brightness. Reduced motion skips the power transition and holds the grain still. Clean precision mode removes both effects.
+The optional pocket meter reads the same result RMS and interval as Inspect. The analogue scale ends at 1 u; the digital value reports over-range readings. Power changes stop or start acquisition immediately. An exponential charge envelope (780 ms warm-up, 940 ms discharge) drives the LED, readouts, vertical deflection and phosphor afterglow. Reversing the switch mid-fade continues from the current brightness. Reduced motion skips the power transition and holds the grain still. Clean precision mode removes both effects.
 
 CRT grain is a cached display texture. It can appear in a CRT PNG, but never enters the sample ring. Switches, knobs and capture use a separate, opt-in Web Audio output. Neither this output nor the listening monitor enters the WAV. Bench preferences live in local storage separately from experiment presets; sound permissions are not saved.
 
@@ -46,6 +46,12 @@ For a real signal, keep k = 0 through N/2. Let `c = 1` for DC and Nyquist, other
 | RMS | `sqrt(mean(result²))`; AC RMS removes the interval mean |
 
 Peak-bin frequency is discrete. A value can be accurate for its bin without being an accurate estimate of a continuous tone. The scope statistics use a labelled interval; do not compare a fraction of a cycle with the theoretical full-cycle RMS.
+
+For a single sine or cosine with a tapered window, [the analyser](../src/ranges.ts) fits a parabola to the log magnitudes of the strongest bin and its two neighbours. It reports the vertex separately and leaves the recorded values intact. It skips the fit for silence, multiple active sources, products, edge bins, rectangular windows and the teaching DFT. A sampled frequency folds into the interval [0, fs/2]; the displayed alias prediction and the measured DFT bin are independent.
+
+Auto range considers prominent local maxima above the noise floor, allows headroom and stops at Nyquist. It uses the full band for white noise. Log plots start no lower than the first positive bin; Inspect lists DC separately. Manual and Locked retain their limits as the signal changes. Only Manual allows Auto Set to refit them. Old v1 presets default to Manual from 0 Hz.
+
+Layout, plot, range, gain and vertical centre changes reuse the same acquisition. The two canvases supply both the 3D textures and Notebook PNGs. Their [view annotations](../src/axes.ts) identify the measured path, pre-filter A/B comparison or independent illustration. Cursor times are offsets from the interpolated left edge. Sample comparisons round to the nearest acquired point; zero-crossing snaps and period detection interpolate between points.
 
 ## Files and privacy
 
@@ -73,3 +79,17 @@ uv run --no-project --with numpy python docs/reproduce.py capture.csv metadata.j
 ```
 
 At 48 kHz, the first 4,800 samples cover 44 cycles. Expect RMS(A) and RMS(B) ≈ 0.2828427, RMS(result) below 0.000001. Try the [beat capture](experiments.md#2-beat-rate-or-a-new-spectral-line) next. The same script uses direct complex projections over three seconds.
+
+## Reference fixtures
+
+[`scripts/reference.py`](../scripts/reference.py) uses NumPy and SciPy independently of the browser engine. To regenerate the committed [reference values](../tests/unit/reference.json) and run the comparisons:
+
+```sh
+uv run --no-project --with numpy --with scipy python scripts/reference.py
+node_modules/.bin/biome format --write tests/unit/reference.json
+npm test
+```
+
+The fixture records inputs, samples, expected statistics and absolute tolerances with their rationale. It uses a periodic Hann window and a second-order Butterworth high-pass, discarding half a second for filter settling. For the square wave the comparison is of dominant bin indices, since the default generator smooths edges. [Unit tests](../tests/unit/review.test.ts) compare unrounded values; [browser tests](../tests/browser/analysis.spec.ts) check what learners see.
+
+Lab 05 requires two active 440 Hz sines at peak 0.4 and a residual strictly below 0.005 RMS. The complete-cancellation explanation uses ≤ 10⁻⁷ RMS to allow for floating-point rounding. At 179° the remaining 0.00494 RMS earns a pass; at 180° the samples cancel within that floor.

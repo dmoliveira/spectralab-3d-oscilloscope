@@ -44,7 +44,7 @@
   <small>OS–8800 / LAB BOOK</small>
   <h1>How to read a wave, hear a beat and test a prediction</h1>
   <p>Work through these experiments in order or start with <a href="./#lab=5">phase cancellation</a>. All eleven work with sound off. Each link opens a fresh experiment; save your current work in <strong>Notebook</strong> before switching.</p>
-  <nav><a href="#instrument">First use</a><a href="#shortcuts">Shortcuts</a><a href="#lessons">Experiments</a><a href="#transfer">Apply it</a><a href="#teachers">Teaching</a><a href="#worksheet">Worksheet</a></nav>
+  <nav><a href="#instrument">First use</a><a href="#analysis">Analysis</a><a href="#shortcuts">Shortcuts</a><a href="#lessons">Experiments</a><a href="#transfer">Apply it</a><a href="#teachers">Teaching</a><a href="#worksheet">Worksheet</a></nav>
   <p><img src="hero.webp" width="1600" style="width:100%" alt="The OS-8800 instrument showing a sine wave in mint and its frequency spectrum in amber."></p>
   <h2 id="instrument">Reading the instrument</h2>
   <p><strong>First time here?</strong> Open <a href="./learn.html">Learn</a> (<code>E</code>). Point at a part for a hint, then click or tap to see what it does. You can also use Tab and Enter in the parts list. Try <strong>A Frequency</strong>: move the practice slider from 440 to 880 Hz and count how many waves fit. The real settings stay put. Close Learn with <code>Esc</code> to operate the instrument again.</p>
@@ -53,23 +53,42 @@
   <aside><p><strong>Check the opening trace.</strong> Ten divisions at 500 µs/div span 0.005 s. A 440 Hz sine completes 440 × 0.005 = 2.2 cycles. Its peak is 0.4 normalised units, or 1.6 divisions at 0.25 u/div. Can you see both?</p></aside>
   <ol>
     <li><strong>Move.</strong> Drag the case to orbit. Scroll to zoom. Double-click a screen to enlarge it. Choose Front for straight-on measurements. Press <code>R</code> or double-click the case to recentre.</li>
-    <li><strong>Adjust.</strong> Drag a knob upwards; hold Shift for fine changes. Click it for its numeric field or use Controls. Tab to a slider, use arrows or Page keys and press Enter for exact entry. Input accepts <code>440 Hz</code> or <code>0.44 kHz</code>.</li>
+    <li><strong>Adjust.</strong> Drag a knob upwards or scroll over it. Hold Shift for fine changes. Escape cancels a drag. Double-click the knob to reset or the readout to type. In Controls → A or B, open Knobs and exact values for sensitivity, rotary gestures and frequency snapping. Tab to a slider, use arrows or Page keys and press Enter for exact entry.</li>
+    <li><strong>Type a value.</strong> Try <code>440Hz</code> or <code>1k</code> for frequency, <code>100us</code> or <code>0.5ms</code> for time. Phase uses degrees: <code>45deg</code> is an eighth turn. Enter radians as <code>π/2</code> or <code>1.57rad</code>. Filter Q accepts <code>1/sqrt(2)</code>. A field with the wrong units keeps its last valid value.</li>
     <li><strong>Mix.</strong> A and B are independent. Enable both and select A+B to add them. A−B subtracts, A×B multiplies. The dotted components and solid result share one scale. Solo changes the route. A muted monitor still measures the signal.</li>
     <li><strong>Listen.</strong> Start with low volume. Press M to listen or mute. Space pauses acquisition outside a field or button. The audible path removes DC and limits peaks; measurements and files use raw data.</li>
-    <li><strong>Inspect.</strong> Open the crosshair icon for cursors, RMS and a peak list. Click the main screen twice at different points to place time cursors, or type seconds from its left edge. Pause for a fixed interval. The next-sample button advances one sample.</li>
+    <li><strong>Inspect.</strong> Open the crosshair icon for cursors, RMS and a peak list. Pause for a fixed interval. The next-sample button advances one sample.</li>
     <li><strong>Compare.</strong> In ƒ(x) → <a href="./maths.html">Visual maths</a>, choose an equation preset or change only the main display. Reset view stops the visual clock and restores the original orientation. Restore experiment brings back your settings from before entering Visual maths. Reset to defaults loads the starting lesson or the standard 440 Hz instrument.</li>
   </ol>
   <p>On small screens choose Scope or Spectrum below the instrument. Open the sliders icon for numerical controls. On a device without WebGL, the same plots and controls work in 2D. In Controls → Display, choose clean precision mode to reduce glow.</p>
+  <h2 id="analysis">Measure on a larger screen</h2>
+  <p>Choose <a href="./analysis.html">Analysis</a> or press <code>W</code>. Resize the split with the slider or expand one screen. Use the workspace menu for Mathematics or Learning. Return to Bench to recover the same camera. Switching layouts keeps paused samples and cursors.</p>
+  <p><strong>Auto Set</strong> fits the time and amplitude scales, centres the trace and chooses a trigger. It can also increase the record length and widen the spectrum. Open Controls → Scope → Auto Set locks to keep selected settings, or choose Locked in FFT. Undo reverses the adjustment.</p>
+  <h3>Find a hidden frequency</h3>
+  <ol>
+    <li>In Analysis, choose <strong>Try a signal… → Hidden peak</strong>. If you resumed a guided exercise, choose Leave lab first. The generator is set to 1,132.18 Hz. The amber display ends at 1 kHz. What would you expect to see?</li>
+    <li>Choose <strong>Show peak</strong>. Expand the spectrum. The strongest bin is at 1,130.859375 Hz. Compare the estimated tone with the generator setting. The estimate uses three nearby bins and works best with one steady sine.</li>
+    <li>Choose <strong>Product</strong>. The zero-frequency peak represents a steady offset. Where is the other peak? Set the range to Auto to reveal 1.5 kHz. Manual holds the range until you adjust it or use Auto Set. Locked also resists Auto Set. Drag across the plot to zoom, use the arrows to pan or click a bin to mark it.</li>
+    <li>Compare <strong>Between bins</strong> and <strong>On a bin</strong>. A unit sine at 750 Hz fits exactly in bin 128. A 1 kHz sine falls between bins, spreading energy across them. Bin 171 at 1,001.953125 Hz reads about −0.63 dB with the Hann window. Both generators have the same peak.</li>
+    <li>Predict the result of <strong>Sample 750 Hz at 1 kHz</strong>. The samples also fit a slower, inverted 250 Hz sine. This apparent frequency is an alias. Capture the result and share the preset with a partner.</li>
+  </ol>
+  <p>Amplitude dB uses 1 normalised unit peak as its reference. Power spectral density (PSD) measures power per hertz, referenced to 1 u²/Hz. A longer record narrows the spacing between bins. Zooming changes the ruler only.</p>
+  <h3>Measure one cycle</h3>
+  <p>Choose Between bins, pause and open Inspect. Drag the time cursors, or type <code>0</code> and <code>1ms</code> from the left edge. The difference Δt is 1 ms. Its reciprocal is 1 kHz. It tells you the frequency only if the gap is one complete cycle. Coincident cursors have no reciprocal.</p>
+  <p>Snap to a sample, peak, trough or zero crossing. Try <strong>Mark one period</strong> for a steady tone, then open Sample magnifier to see the neighbouring points. Time cursors compare the two nearest sample values. Choose Amplitude for two independent horizontal levels.</p>
+  <p><strong>Read the view label.</strong> Live signal shows the measured path. XY compares A and B before filtering. A mathematical demonstration has its own visual clock. For example, Phasors illustrates a sine sum even when the analyser measures a filtered product. Use the offered switch to change the signal to a matching sum, or drag the unit circle to explore sine and cosine without editing the signal.</p>
   <h2 id="shortcuts">Shortcuts and customisation</h2>
-  <p>Press <code>?</code> or <code>Ctrl/⌘ K</code> outside an input to search the command list. Use ↑ ↓ and Enter, or click a command. Escape dismisses the list.</p>
+  <p>Press <code>?</code> or <code>Ctrl/⌘ K</code> outside an input to search the command list. Use ↑ ↓ and Enter, or click a command. Hold Shift while running a command to keep the list open. Escape dismisses the list.</p>
   <ul>
     <li><code>0</code> Bench · <code>1</code> Front · <code>2</code> Orbit · <code>3</code> Main CRT · <code>4</code> Spectrum · <code>5</code> Controls close-up · <code>6</code> Rear. Arrows orbit; + and − zoom.</li>
+    <li><code>W</code> Analysis or return to Bench · <code>Shift S</code> Expand scope · <code>Shift F</code> Expand spectrum · <code>Shift W</code> Mathematics · <code>Shift L</code> Learning · <code>U</code> Auto Set.</li>
     <li><code>A</code> and <code>B</code> open channel controls. <code>S</code> Scope · <code>F</code> FFT · <code>D</code> Display · <code>X</code> Visual maths · <code>I</code> Inspect · <code>N</code> Notebook · <code>E</code> Learn.</li>
     <li><code>P</code> Power · <code>Space</code> Run or pause · <code>.</code> Pause and step one sample · <code>K</code> Capture · <code>V</code> Pocket RMS meter · <code>H</code> Clean precision mode.</li>
   </ul>
   <p>Open <a href="./customise.html">Customise</a> (<code>T</code>) to combine an instrument skin with a background or adjust CRT grain. In <a href="./stickers.html">Case stickers</a>, choose Front or Rear and select a design. The crossed circle removes the sticker on that side. Press <code>6</code> to see the back and <code>R</code> to return.</p>
   <p>The optional meter shows result RMS over the interval printed above the value. Its needle stops at 1 u; the digits keep reading above that level. Click it to inspect the samples.</p>
   <p><code>Shift M</code> enables mechanical clicks independently of the signal monitor (<code>M</code>). Both start off. Power fades, grain and mechanical sounds are presentation effects and do not affect the measurements, CSV or WAV.</p>
+  <p>Press the physical power switch again during the fade to reverse it. Standby keeps your settings. When the instrument wakes, audio is muted. Reduced motion and clean precision mode skip the power animation.</p>
   <h2 id="lessons">Eleven measured experiments</h2>
   <p>Write a prediction before adjusting anything. Each lesson compares the settings and measurements against a target. Use a hint, restart, or skip at any time. After a pass, open the maths and record your explanation.</p>
   <h3><a href="./#lab=1">01 · Measure a period</a></h3>
@@ -112,7 +131,7 @@
       <li>Peak 0.5, range 1.00 ± 0.02, frequency 100 ± 1 Hz.</li>
       <li>A +90° with B cosine; difference RMS below 0.01.</li>
       <li>Offset +0.30 ± 0.01, range 0.80 ± 0.01.</li>
-      <li>B 180° from A. Each positive sample meets an equally negative one. A 0.05 peak mismatch leaves roughly 0.0354 RMS.</li>
+      <li>178° misses the target. At 179° the residual is about 0.00494 RMS, just below 0.005. At 180° each positive sample meets an equally negative one. A 0.05 peak mismatch leaves roughly 0.0354 RMS.</li>
       <li>B = 438 or 442 Hz. Maxima are 0.5 s apart. The 2 Hz pulse is not a spectral line in the linear sum.</li>
       <li>±90° relative phase; normalised radius error below 0.02.</li>
       <li>375 and 1,125 Hz, either order, within one bin.</li>
