@@ -65,23 +65,21 @@ function Experiment() {
       </div>
       <h2>{l.question}</h2>
       {!(m.passed || m.revealed) && (
-        <>
-          <div class="stack">
-            <span class="eyebrow">Predict</span>
-            {l.predict}
-            {m.id !== 9 && (
-              <input
-                aria-label="Prediction"
-                placeholder="Your prediction (optional)"
-                maxLength={500}
-                value={m.prediction}
-                onInput={(e) => {
-                  m.prediction = e.currentTarget.value
-                }}
-              />
-            )}
-          </div>
-        </>
+        <div class="stack">
+          <span class="eyebrow">Predict</span>
+          {l.predict}
+          {m.id !== 9 && (
+            <input
+              aria-label="Prediction"
+              placeholder="Your prediction (optional)"
+              maxLength={500}
+              value={m.prediction}
+              onInput={(e) => {
+                m.prediction = e.currentTarget.value
+              }}
+            />
+          )}
+        </div>
       )}
       <p>{l.task}</p>
       {l.control === 'cursors' || l.control === 'bins' ? (

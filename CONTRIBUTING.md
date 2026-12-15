@@ -1,0 +1,17 @@
+# Contributing to SpectraLab
+
+Start with the [README commands](README.md#️-run-locally) and [engineering notes](docs/engineering.md). Keep app copy in Australian English. The lab works without network services after installation; include any new assets locally and record their origin.
+
+## Add a guided experiment
+
+1. Reproduce a surprising result in the sandbox. Choose one variable and an independent measurement, including units, interval and tolerance.
+2. Append to `labs` in `src/lessons.ts`. The order is persistent: existing `#lab=…` links are one-based and progress uses zero-based IDs. Extend the hash range in `src/lab.ts` and update the curriculum links if adding a new ID.
+3. Add the starting patch to `preset`, the evidence to `evidence` or `Reading`, and a predicate to `check`. Keep numerical algorithms in `src/dsp`; reuse them from the Worker. A silent monitor or disabled source must never satisfy an active-source problem.
+4. Include a prediction, two increasingly specific hints, the equation, an implementation explanation and an extension with different numbers. Wire a keyboard control in `src/panels.tsx`.
+5. Add an independent fixture, a wrong answer and a correct answer in `tests/unit`. Run the browser lesson on a small screen without WebGL and without sound. Update `public/guide.html`, including the separate teacher key.
+
+## Release checks
+
+Run `npm run format`, then typecheck, lint, tests, build and `npm run test:e2e`. For a rendering change inspect the first view, rear, enlarged main CRT and mobile layout before regenerating the [gallery](docs/assets.md). Use `node scripts/measure.mjs` for the 60-second Orbit profile after building. Summarise reproducible evidence and limitations in the pull request.
+
+For a fork, change the project base in `vite.config.ts`, `playwright.config.ts`, showcase and measurement scripts, canonical metadata, sitemap and README links. Select **Settings → Pages → GitHub Actions**. Only the deployment job needs Pages write and identity-token permissions.

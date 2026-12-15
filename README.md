@@ -1,0 +1,95 @@
+<div align="center">
+
+[![SpectraLab OS-8800 — operate the 3D oscilloscope and FFT spectrum analyser](public/hero.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/)
+
+# 🎛️ SpectraLab · 3D Oscilloscope Simulator
+
+[![Verify and deploy](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/workflows/pages.yml/badge.svg)](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/workflows/pages.yml)
+[![Open the lab](https://img.shields.io/badge/GitHub_Pages-Open_lab-75e7b1?logo=github&logoColor=white)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/)
+[![Guided labs](https://img.shields.io/badge/Guided_labs-11-ff9657)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html#lessons)
+[![MIT](https://img.shields.io/badge/Licence-MIT-66c6e3)](LICENSE)
+[![Donate via Stripe](https://img.shields.io/badge/Stripe-Support_this_lab-635bff?logo=stripe&logoColor=white)](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00)
+
+**[Launch SpectraLab](https://dmoliveira.github.io/spectralab-3d-oscilloscope/) · [First experiment](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5) · [Lab book](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html) · [Teacher guide](docs/teaching.md)**
+
+</div>
+
+Can two speakers playing the same note add up to silence? Turn a physical dial on a virtual bench, watch the waves meet and check the result in the samples.
+
+SpectraLab runs a **dual-channel oscilloscope**, **FFT spectrum analyser** and **signal generator** in your browser. Use it to learn waves, sound, Fourier analysis and digital signal processing (DSP). No account, microphone or installation required. Sound starts muted.
+
+## 🧪 Try a one-minute experiment
+
+1. [Start phase cancellation](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5). Both generators produce a 440 Hz sine with peak 0.4. Predict what changing only the timing will do.
+2. Drag **B Phase** upwards, or enter a value in the guided panel. Watch the solid mint sum, the two component traces and the amber frequency peak.
+3. Find the smallest **RMS** reading you can. Are both generators still active? Open **Show the maths** to connect the measurement to the angle.
+4. Choose **Try 442 Hz**. Count the pulses over three seconds. Why does changing the pitch by just 2 Hz matter?
+
+| Two active sources cancel | A small tuning change creates beats |
+|:--:|:--:|
+| [![Live phase cancellation with component traces and a zero sum](docs/images/cancellation.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5) | [![Six envelope maxima over three seconds](docs/images/beats.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6) |
+
+## 📚 Learn by measuring
+
+Each link opens the instrument with a reproducible starting patch. Predict, adjust one variable, inspect numerical feedback, then try a related problem. Hints and solutions are optional.
+
+| Lab | What to measure | Transfer the idea |
+|---|---|---|
+| [01 · Period](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=1) | Time between rising crossings | Time a pendulum |
+| [02 · Amplitude](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=2) | Peak-to-peak versus frequency | Separate gain from pitch |
+| [03 · Sine and cosine](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=3) | RMS of a difference | Convert phase to delay |
+| [04 · DC offset](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=4) | Mean and AC RMS | Measure supply ripple |
+| [05 · Phase cancellation](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5) | Residual of two active sources | Explain destructive interference |
+| [06 · Beats](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6) | Envelope peak spacing | Tune two strings |
+| [07 · Lissajous figures](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=7) | Radius on an XY plot | Compare two sensor channels |
+| [08 · Hidden tones](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=8) | FFT bin frequencies | Identify a harmonic |
+| [09 · Fourier synthesis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=9) | Error versus odd terms | Inspect ringing at an edge |
+| [10 · Aliasing](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=10) | Direct DFT of ideal samples | Explain a backwards-spinning wheel on film |
+| [11 · Notch filter](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=11) | Rejection and passband loss | Remove 50 Hz hum |
+
+**For classes:** [print a worksheet](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html#worksheet), use a [10, 30 or 60 minute run sheet](docs/teaching.md), or set an independent [measurement challenge](docs/experiments.md).
+
+## 🔭 Explore the bench
+
+- **Rotate and zoom.** Drag the case, scroll, or use the camera menu. Double-click a CRT for detail. Click a knob for exact entry, or hold Shift while dragging for fine changes.
+- **Generate and combine.** Sine, cosine, square, triangle, saw, pulse, seeded white noise, linear chirp and Fourier square. Add, subtract or multiply. Apply a low-pass, high-pass, band-pass or notch biquad.
+- **Analyse.** Select 256–65,536 samples, four windows, log or linear frequency, dB, peak or power density. Inspect raw levels, crossing rate and individual bins.
+- **Visualise.** Open **ƒ(x)** for a unit circle, phase vectors, complex helix, XY figure, harmonic stack, spectrogram or waterfall. Step the illustration by 15° without changing pitch.
+- **Save and share.** Capture a frame, annotate in Notebook, save named snapshots locally or export CSV, metadata, float WAV, PNG, Markdown and JSON. Shared URLs carry settings only.
+- **Use the keyboard.** Tab through Controls. Use arrows, Page Up/Down and Enter. `M` toggles sound, `Space` pauses, `?` shows shortcuts. A Canvas 2D view works without WebGL.
+
+[![SpectraLab's rotatable OS-8800 and the mathematical helix view](docs/images/helix.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/)
+
+## 📐 Reproduce the analysis
+
+Download a solved [phase preset](public/examples/opposite-sines.json) or [three-second beat preset](public/examples/beat-spectrum.json). Use **Notebook → Import preset**, press **Capture**, then download **CSV** and **Metadata**. The [engineering guide](docs/engineering.md) explains the sample clock, FFT scaling and independent [NumPy check](docs/reproduce.py).
+
+At 48 kHz, an 8,192-sample FFT has 5.859375 Hz spacing. A 440 Hz generator peaks near bin 75 at 439.453125 Hz. Try changing the FFT size before deciding that the generator is out of tune.
+
+## 🛠️ Run locally
+
+Use the Node version in [`.nvmrc`](.nvmrc) and npm.
+
+```sh
+git clone https://github.com/dmoliveira/spectralab-3d-oscilloscope.git
+cd spectralab-3d-oscilloscope
+npm ci
+npm run dev
+```
+
+Open [localhost:5173/spectralab-3d-oscilloscope/](http://localhost:5173/spectralab-3d-oscilloscope/). The site is static. AudioWorklet and offline installation require localhost or HTTPS.
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx playwright install chromium firefox webkit
+npm run test:e2e
+```
+
+Playwright starts its own preview server on port 4173. For manual testing use `npm run preview` separately. The [Pages workflow](.github/workflows/pages.yml) checks pull requests and deploys verified `main` builds. See [contributing](CONTRIBUTING.md), [release evidence](docs/release.md), [roadmap](PLAN.md) and [asset provenance](docs/assets.md).
+
+## 💛 Support the laboratory
+
+If these experiments helped you learn or teach, [donate via Stripe](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00), share an experiment or contribute a measurement fixture. SpectraLab is [MIT licensed](LICENSE).

@@ -1,0 +1,69 @@
+# Signal path, conventions and reproducibility
+
+SpectraLab simulates normalised time signals, not calibrated volts or optical spectra. A peak of 1 is the amplitude reference. Arithmetic preserves raw scale, including over-range sums.
+
+```mermaid
+flowchart LR
+  K[Knob / exact field / lesson] --> P[Validated patch]
+  P --> W[Worker: two sources and mixer]
+  W --> F[Biquad or bypass]
+  F --> R[Raw Float32 ring]
+  R --> D[Trigger, measurements and FFT]
+  R --> E[Capture: A, B, result]
+  D --> C[CRT canvases and 3D textures]
+  D --> L[Lesson evidence]
+  R --> A[AudioWorklet: DC block and soft limit]
+  A --> V[Monitor gain]
+```
+
+## Clocks and ownership
+
+- [`engine.ts`](../src/dsp/engine.ts) takes an explicit clock and caller-owned arrays. Phase accumulates in turns. A sine is `peak × sin(2π × (turns + phase/360)) + offset`. The user-facing angle and v1 file angle are **degrees**; 360° and 0° give the same samples. Time is seconds; `duty` is a percentage.
+- The silent Worker follows monotonic time. When listening, four 512-sample buffers circulate through a `MessageChannel`. The AudioWorklet returns consumed buffers to request more. This uses **one Worker producer** throughout, so a second oscillator never drifts relative to the display. It trades extra buffering and potential starvation under load for a small worklet. Worklet output is mono with a first-order DC blocker, `0.35 tanh(x)` limiter and smoothed listening gain.
+- Acquisition is 48 kHz; the dedicated teaching DFT uses ideal samples at 1 or 2 kHz and does not play them. A configuration requiring fresh history starts a deterministic epoch and pre-rolls a complete window. Within an epoch, sample indices are monotonic; a source edit is a new run, not sample-continuous automation. Stale UI revisions are rejected. Paused edits recompute a complete frame. A step advances the paused clock by one sample.
+- [`scope.ts`](../src/dsp/scope.ts) searches retained samples for an armed crossing, interpolates its position and keeps a quarter screen of pre-trigger context. The 10 × 8 graticule maps `10 × time` seconds and `8 × gain` units. Dots indicate sparse samples. The compressed trace preserves extrema in time order. XY uses equal scales.
+- Square, pulse and saw use polynomial edge correction by default. Triangle uses corner smoothing. Ideal mode samples the formula directly. Neither correction nor source band limiting guarantees that nonlinear products are alias-free. White noise uses a seeded 32-bit LCG with uniform range [−1, 1). A linear chirp integrates the midpoint frequency per step.
+- Fourier square sums `4 sin(kθ)/(πk)` for odd positive `k` strictly below Nyquist. Biquads use normalised coefficients and transposed direct form II. A and B are pre-filter; result is post-filter.
+
+## Read a spectrum
+
+The forward transform uses a negative exponent and no scale. The inverse divides by N. Windows are periodic: for Hann, `w[n] = 0.5 − 0.5 cos(2πn/N)`. Default N = 8,192, sample rate = 48,000 Hz, nominal hop = N/2, observation = 170.67 ms. The UI can coalesce updates. The history plots retain the latest 100 displayed slices, not a gap-free STFT recording.
+
+For a real signal, keep k = 0 through N/2. Let `c = 1` for DC and Nyquist, otherwise `c = 2`. Bin frequency is `k fs/N`:
+
+| Quantity | Formula |
+|---|---|
+| Peak, bin-centred | `c abs(X[k]) / sum(w)` |
+| dB, reference 1 u peak | `20 log10(max(peak, 1e−6))` |
+| PSD, u²/Hz | `c abs(X[k])² / (fs sum(w²))` |
+| Phase | `atan2(Im, Re)` at the window start; hidden below the floor |
+| RMS | `sqrt(mean(result²))`; AC RMS removes the interval mean |
+
+Peak-bin frequency is discrete. A value can be accurate for its bin without being an accurate estimate of a continuous tone. The scope statistics use a labelled interval; do not compare a fraction of a cycle with the theoretical full-cycle RMS.
+
+## Files and privacy
+
+**Share** serialises a strict version-1 settings object in a URL fragment (8 KiB limit). JSON imports are bounded to 1 MiB and validated before use. Unknown fields and versions are rejected. Saved sessions use IndexedDB, lesson completion uses local storage, and versioned assets use Cache Storage. The static site has no analytics or server-side recording. Only a deliberate external link opens Stripe or GitHub.
+
+**Capture** freezes acquisition and retains the latest complete interval spanning at least the visible time, transform length and 100 ms. Named snapshots can include those samples. Loading a snapshot restarts the patch; its attached raw arrays remain available separately. A preset is not a replay of previous control gestures.
+
+- CSV: `sample_index,time_s,a,b,result`. Time is relative to the start of the capture epoch. Values round-trip Float32.
+- Metadata: first index, contiguous count, rate, patch and transform convention. The scope may display an earlier trigger-aligned interval; the most recent live FFT can lag the export. Recompute from the final N samples to specify an exact window.
+- WAV: little-endian, mono, IEEE float32, unscaled result at the capture rate. Some players clip values above unity.
+- Markdown: local annotations and a preset URL. PNG exports the selected CRT canvas. Clean mode reduces display effects.
+
+## Independent check
+
+Open the solved [opposite sines](../public/examples/opposite-sines.json) through Notebook → Import preset. Capture and export CSV plus Metadata into one directory. With NumPy installed, run:
+
+```sh
+python3 docs/reproduce.py /path/to/capture.csv /path/to/metadata.json
+```
+
+Or with `uv`:
+
+```sh
+uv run --no-project --with numpy python docs/reproduce.py capture.csv metadata.json
+```
+
+At 48 kHz, the first 4,800 samples cover 44 cycles. Expect RMS(A) and RMS(B) ≈ 0.2828427, RMS(result) below 0.000001. Try the [beat capture](experiments.md#2-beat-rate-or-a-new-spectral-line) next. The same script uses direct complex projections over three seconds.
