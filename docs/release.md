@@ -2,6 +2,16 @@
 
 **Application revision:** `f1311aa` · tree `0cbdfed`. The project is a static laboratory. The first ten experiments plus the optional notch exercise have working presets, measurement checks and debriefs. See [the backlog](../PLAN.md) for later milestones.
 
+## Verified publication
+
+[Live laboratory](https://dmoliveira.github.io/spectralab-3d-oscilloscope/) · [Lab book](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html) · [Successful verification and deployment](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49484166630)
+
+GitHub Pages deployed `8ed9ad1626d310fefe20c41c9266036ca08e8809` on 15 December 2026. The Linux runner required a virtual PulseAudio output at 48 kHz to exercise Firefox’s real AudioWorklet. The separate no-device test uses an unavailable AudioContext. A clean local checkout passed installation, typechecking, lint, 19 unit/integration cases, build and 9 browser cases. After deployment, all **five** Chromium production checks passed in 34.8 s, including oblique dial input, the full narrow-screen curriculum, audio, shared links, capture, import and offline reload. The guide, both example files, sitemap, logo, service worker and matching hero image returned HTTP 200.
+
+```sh
+LAB_URL=https://dmoliveira.github.io/spectralab-3d-oscilloscope/ npm run test:e2e -- --project=chromium
+```
+
 ## Reproduce the checks
 
 ```sh
