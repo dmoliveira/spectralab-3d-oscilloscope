@@ -1,6 +1,7 @@
 import { initial, type Key, type Patch, round } from './state'
-import { type measure, projection, type spectrum } from './dsp/analysis'
-import { simulate, type Samples } from './dsp/engine'
+import { projection } from './dsp/analysis'
+import { simulate } from './dsp/engine'
+import type { Scope } from './dsp/scope'
 
 type Lab = {
   title: string
@@ -270,17 +271,9 @@ export function evidence(p: Patch, fs: number, id: number) {
   }
   return { error, spacing, hum, note }
 }
-export type Reading = {
-  stats: ReturnType<typeof measure>
+export type Reading = ReturnType<Scope['frame']> & {
   extra: ReturnType<typeof evidence>
-  fft: ReturnType<typeof spectrum>
-  data: Samples
-  fs: number
-  locked: boolean
-  start: number
-  index: number
   revision: number
-  offset: number
   epoch: number
 }
 // A Float32 sample can have a few parts in 10^8 of rounding error at peak 0.4.

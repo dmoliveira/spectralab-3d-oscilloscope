@@ -141,22 +141,23 @@ export class Ring {
       n -= count
     }
   }
-  read(channel: keyof Samples, end: number, n: number, next = end) {
+  read(channel: keyof Samples, end: number, n: number, next = end, copy = false) {
     if (n > this.capacity || end - n < Math.max(0, next - this.capacity) || end > next)
       throw RangeError('Outside retained interval')
     const i = (end - n) % this.capacity,
       src = this.data[channel]
-    if (i + n <= this.capacity) return src.subarray(i, i + n)
+    if (i + n <= this.capacity) return copy ? src.slice(i, i + n) : src.subarray(i, i + n)
     const out = new Float32Array(n)
     out.set(src.subarray(i))
     out.set(src.subarray(0, n - (this.capacity - i)), this.capacity - i)
     return out
   }
   capture(end: number, n: number, next = end): Samples {
+    // Published traces and saved records can outlive many turns of the ring.
     return {
-      a: this.read('a', end, n, next),
-      b: this.read('b', end, n, next),
-      result: this.read('result', end, n, next),
+      a: this.read('a', end, n, next, true),
+      b: this.read('b', end, n, next, true),
+      result: this.read('result', end, n, next, true),
     }
   }
 }

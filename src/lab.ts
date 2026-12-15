@@ -196,13 +196,17 @@ export class Lab {
       const last = this.current,
         passed = this.passed
       this.frame = data.frame
-      if (data.single && this.run) this.running(false)
+      if (data.single && this.run) {
+        this.run = false
+        this.gain()
+      }
       this.evaluate()
       // A locked single tone (or two locked at the same frequency) has a
       // stationary trace. Keep acquiring samples without redrawing the cabinet.
       const { p } = this
       const steady =
         last?.locked &&
+        this.current?.locked &&
         last.epoch === data.frame.epoch &&
         this.run &&
         !this.speed &&
@@ -393,7 +397,14 @@ export class Lab {
     this.capture = undefined
     if (this.command) cancelAnimationFrame(this.command)
     this.command = requestAnimationFrame(() => {
-      this.worker.postMessage({ kind: 'set', id: this.id, p: this.p, revision: this.revision, reset })
+      this.worker.postMessage({
+        kind: 'set',
+        id: this.id,
+        p: this.p,
+        revision: this.revision,
+        reset,
+        running: this.run,
+      })
       this.command = 0
     })
     this.paint()

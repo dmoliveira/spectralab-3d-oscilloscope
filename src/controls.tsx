@@ -499,6 +499,11 @@ export function Controls() {
           />
           <Dial id="level" />
           <NumberBox name="Holdoff (s)" unit="s" n={p.holdoff} max={1} set={(holdoff) => change({ holdoff })} />
+          <small>
+            Holdoff sets the minimum time between accepted edges.{' '}
+            {p.mode === 'Single' && 'Run to stop after the first new crossing and its post-trigger samples.'}
+            {p.mode === 'Normal' && 'The last triggered trace stays on screen while waiting.'}
+          </small>
           <h3>Signal path</h3>
           <Select name="Filter" choices={filters} current={p.filter} change={(filter) => change({ filter })} />
           {p.filter !== 'Bypass' && (
@@ -788,7 +793,20 @@ export function Inspect() {
         <button onClick={() => m.step()}>Step one sample</button>
       </div>
       <small>
-        Epoch {r.epoch} · Sample {r.index.toLocaleString()} · {r.locked ? 'Triggered' : 'Free / waiting'}
+        Epoch {r.epoch} · Sample {r.index.toLocaleString()} ·{' '}
+        {r.locked
+          ? 'Triggered'
+          : m.p.mode === 'Auto'
+            ? 'Free run'
+            : r.trigger
+              ? 'Waiting · held trace'
+              : 'Waiting · untriggered preview'}
+        {r.trigger && (
+          <>
+            {' '}
+            · {r.trigger.source.toUpperCase()} {r.trigger.edge} at sample {round(r.trigger.sample, 4)}
+          </>
+        )}
       </small>
       <h3>
         {pathName(m.p)} · {hz(r.fs)} · last {time(s.seconds)}

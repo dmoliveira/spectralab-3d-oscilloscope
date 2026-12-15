@@ -4,7 +4,7 @@ import { evidence } from './lessons'
 import type { Patch } from './state'
 
 type Job =
-  | { kind: 'set'; p: Patch; revision: number; id: number; reset: boolean }
+  | { kind: 'set'; p: Patch; revision: number; id: number; reset: boolean; running: boolean }
   | { kind: 'audio'; port: MessagePort; fs: number }
   | { kind: 'silent' }
   | { kind: 'run'; running: boolean }
@@ -18,15 +18,18 @@ let running = true,
   waiting = false,
   last = performance.now(),
   sent = 0
+let sentTrigger: number | undefined
 const bridge = buffers(512)
 let crossfade = false
 function publish(force = false) {
   if (!scope || (!force && waiting)) return
+  const trigger = scope.triggerSample
+  if (!force && scope.p.mode !== 'Auto' && trigger === sentTrigger) return
+  sentTrigger = trigger
+  const single = running && scope.singleDone
+  if (single) running = false
   if (!running) scope.lastFFT = -Infinity
   const frame = scope.frame()
-  if (!frame.locked && scope.p.mode !== 'Auto' && !force) return
-  const single = frame.locked && scope.p.mode === 'Single'
-  if (single) running = false
   postMessage({ kind: 'frame', frame: { ...frame, revision, extra, epoch }, single })
   waiting = true
   sent = performance.now()
@@ -46,11 +49,9 @@ function configure(p: Patch, reset = false) {
       scope.p.q,
       scope.p.time,
       scope.p.size,
-      scope.p.holdoff,
-    ]) === JSON.stringify([p.a, p.b, p.mix, p.ideal, p.filter, p.cut, p.q, p.time, p.size, p.holdoff])
+    ]) === JSON.stringify([p.a, p.b, p.mix, p.ideal, p.filter, p.cut, p.q, p.time, p.size])
   ) {
-    if (scope.p.window !== p.window) scope.lastFFT = -Infinity
-    scope.p = p
+    scope.configure(p)
   } else {
     // Smooth over one monitor buffer when replacing a live deterministic
     // capture. The transition never enters the ring or the lesson scores.
@@ -68,14 +69,16 @@ function configure(p: Patch, reset = false) {
 function feed(chunk: Float32Array) {
   if (!port) return
   if (scope && running && !scope.p.sampler) {
-    scope.advance(chunk.length)
-    chunk.set(scope.ring.read('result', scope.e.index, chunk.length))
+    const count = scope.advance(chunk.length)
+    chunk.set(scope.ring.read('result', scope.e.index, count))
+    chunk.fill(0, count)
     if (crossfade) {
-      for (let i = 0; i < chunk.length; i++) {
+      for (let i = 0; i < count; i++) {
         const t = i / (chunk.length - 1)
         chunk[i] = bridge.result[i] * (1 - t) + chunk[i] * t
       }
     }
+    if (scope.singleDone) publish(true)
   } else chunk.fill(0)
   crossfade = false
   port.postMessage(chunk, [chunk.buffer])
@@ -85,6 +88,8 @@ self.onmessage = ({ data: j }: MessageEvent<Job>) => {
     case 'set':
       revision = j.revision
       lesson = j.id
+      // A Single from a superseded revision may have stopped this worker.
+      running = j.running
       configure(j.p, j.reset)
       break
     case 'ready':
@@ -95,14 +100,18 @@ self.onmessage = ({ data: j }: MessageEvent<Job>) => {
       break
     case 'step':
       running = false
+      if (scope.singleDone) scope.arm()
       scope.advance(1)
       publish(true)
       break
-    case 'run':
+    case 'run': {
+      const rearm = j.running && !running && scope?.p.mode === 'Single'
       running = j.running
       last = performance.now()
-      if (!running) publish(true)
+      if (rearm) scope.arm()
+      if (!running || rearm) publish(true)
       break
+    }
     case 'audio':
       port = j.port
       rate = j.fs
@@ -126,5 +135,6 @@ setInterval(() => {
     scope.advance(Math.min(count, Math.floor(scope.fs * 0.15)))
     last += (count * 1000) / scope.fs
   }
-  if (now - sent > (scope.p.sampler ? 180 : scope.span > 40000 ? 90 : 32)) publish()
+  if (scope.singleDone) publish(true)
+  else if (now - sent > (scope.p.sampler ? 180 : scope.span > 40000 ? 90 : 32)) publish()
 }, 16)

@@ -37,21 +37,41 @@ export function measure(x: Float32Array, fs: number) {
     seconds: x.length / fs,
   }
 }
-export function crossing(x: Float32Array, level: number, falling = false, hold = 0) {
-  let armed = false,
-    last = -1
-  const sign = falling ? -1 : 1
-  for (let i = 1; i < x.length; i++) {
-    const a = sign * (x[i - 1] - level),
-      b = sign * (x[i] - level)
-    if (a < -0.0001) armed = true
-    if (armed && a < 0 && b >= 0) {
-      const t = i - 1 - a / (b - a)
-      if (last < 0 || t - last >= hold) last = t
-      armed = false
+// Each block starts at `next`, the left sample of the next unexamined pair.
+// Overlap by one sample, keeping hysteresis and fractional time across blocks.
+export class Trigger {
+  private armed = false
+  last = -1
+  constructor(
+    public next: number,
+    private level: number,
+    private falling: boolean,
+    private hold: number,
+  ) {}
+  scan(x: Float32Array, single = false) {
+    const sign = this.falling ? -1 : 1
+    for (let i = 1; i < x.length; i++) {
+      const a = sign * (x[i - 1] - this.level),
+        b = sign * (x[i] - this.level)
+      if (a < -0.0001) this.armed = true
+      if (!this.armed || a >= 0 || b < 0) continue
+      this.armed = false
+      const t = this.next + i - 1 - a / (b - a)
+      // A nominally exact period can differ by a few ulps after interpolation.
+      if (this.last >= 0 && t - this.last < this.hold - 1e-7) continue
+      this.last = t
+      if (single) {
+        this.next += i
+        return
+      }
     }
+    this.next += Math.max(0, x.length - 1)
   }
-  return last
+}
+export function crossing(x: Float32Array, level: number, falling = false, hold = 0) {
+  const trigger = new Trigger(0, level, falling, hold)
+  trigger.scan(x)
+  return trigger.last
 }
 export function transform(re: Float64Array, im: Float64Array, inverse = false) {
   const n = re.length

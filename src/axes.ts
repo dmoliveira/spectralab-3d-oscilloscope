@@ -54,12 +54,14 @@ export function axes(v: View, r: Reading, elapsed: number) {
       return {
         kind: live,
         drawing: wave,
-        top: `${v.run ? 'LIVE' : 'HOLD'} · ${wave}`,
+        top: `${v.run && (r.locked || p.mode === 'Auto') ? 'LIVE' : 'HOLD'} · ${wave}`,
         status: r.locked
           ? `TRIG ${p.edge === 'Rising' ? '↑' : '↓'} ${p.trigger.toUpperCase()}`
           : p.mode === 'Auto'
             ? 'FREE RUN'
-            : 'WAITING FOR TRIGGER',
+            : r.trigger
+              ? 'WAIT · HELD TRACE'
+              : 'WAIT · PREVIEW',
         bottom: [`${time(p.time)}/div`, `${p.gain} u/div`, `P-P ${r.stats.pp.toFixed(3)} u`],
       }
     case 'XY': {
