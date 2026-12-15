@@ -3,12 +3,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, dialTravel, normal, position, spec, value, type Key } from '../state'
 import type { Displays, View } from '../displays'
-import { finishesByName, type Appearance, type Finish, type Sticker } from '../appearance'
-import { applySticker } from '../stickers'
+import { finishesByName, type Appearance, type Finish, type Side } from '../appearance'
+import { Decals } from './decals'
 import { isKnob, isPart, type Knob, type Part } from '../parts'
 import { buttonFace, buttons, knobs, partAt, plate, readouts, screens, surface, text } from './panel'
 
-export type Camera = 'Bench view' | 'Front' | 'Orbit' | 'Main CRT' | 'Spectrum' | 'Controls' | 'Rear'
+export type Camera = 'Bench view' | 'Orbit' | 'Main CRT' | 'Spectrum' | 'Controls' | Side
 export type Actions = {
   button: (id: string) => void
   dial: (key: Key, n: number, stage: 'start' | 'drag' | 'end' | 'cancel') => void
@@ -16,12 +16,13 @@ export type Actions = {
   explain: (id: Part) => void
   focus: (key: Key) => void
   camera: (camera: Camera) => void
-  manual: () => void
+  manual: (sideChanged?: boolean) => void
   expand: (id: 'scope' | 'spectrum') => void
   point: (id: string, x: number, y: number, stage: 'start' | 'move' | 'end' | 'cancel') => boolean
   nudge: (key: Key, delta: number) => void
 }
 const front = 180
+const maxPitch = Math.PI / 2 - 0.0001
 // The switch bodies and their labels are scene children, not children of the faceplate.
 const buttonDepth = front + 3
 const faceDepth = 6.2
@@ -133,7 +134,7 @@ function batchCase(root: T.Group, occluder: T.Mesh) {
     for (const geometry of parts) geometry.dispose()
   }
 }
-function rearPlate(sticker: Sticker) {
+function rearPlate() {
   const c = surface(468, 260, 3)
   c.save()
   c.translate(159, 51)
@@ -152,10 +153,9 @@ function rearPlate(sticker: Sticker) {
   c.fillStyle = '#d2c9b3'
   c.fillText('by Diego Marinho', 75, 69)
   c.restore()
-  applySticker(c, sticker, 414, 228, 58)
   return c.canvas
 }
-function housing(scene: T.Scene, sticker: Sticker) {
+function housing(scene: T.Scene) {
   const obj = new T.Group()
   scene.add(obj)
   const body = box(obj, 0, 0, -3, 586, 306, 354, 10, enamel)
@@ -199,13 +199,13 @@ function housing(scene: T.Scene, sticker: Sticker) {
   back.rotation.y = Math.PI
   box(back, 0, 0, 181, 560, 278, 6, 5, steel)
   for (let i = 0; i < 18; i++) for (const x of [-166, 166]) box(back, x, 89 - i * 9, 184, 146, 4, 2, 1, rubber)
-  const label = decal(back, 290, 150, 5, 468, 260, rearPlate(sticker), false, true)
+  decal(back, 290, 150, 5, 468, 260, rearPlate(), false, true)
   box(back, 0, -55, 189, 62, 41, 12, 4, black)
   box(back, 0, -55, 196, 48, 31, 6, 4, rubber)
   for (const x of [-14, 0, 14]) box(back, x, x === 0 ? -49 : -61, 200, 3, 8, 5, 0.5, steel)
   for (const x of [-262, 262]) for (const y of [-119, 119]) screw(back, x, y, 185)
   batchCase(obj, body)
-  return { body, label }
+  return body
 }
 function knob(scene: T.Scene, k: (typeof knobs)[number]) {
   const { x, y, r, key } = k
@@ -251,7 +251,7 @@ export class Bench {
   read = surface(580, 300, 3)
   panel: T.MeshBasicMaterial
   frontMap: T.Texture
-  rearMap: T.Texture
+  decals = new Decals(this.scene)
   led = solid('#67ff9b')
   off = new T.Color('#303735')
   state!: View
@@ -292,12 +292,11 @@ export class Bench {
     rim.position.set(680, 350, -520)
     scene.add(rim)
     scene.add(new T.HemisphereLight('#f9faff', '#bca586', 1.18))
-    const { body, label } = housing(scene, look.rear)
-    this.parts.push(body)
-    this.rearMap = label.material.map as T.Texture
+    this.parts.push(housing(scene))
+    this.decals.sync(look.stickers)
     const finish = finishesByName[look.finish]
     this.finishCase(finish)
-    const faceplate = decal(scene, 290, 150, 0, 580, 300, plate(finish, look.front).canvas)
+    const faceplate = decal(scene, 290, 150, 0, 580, 300, plate(finish).canvas)
     faceplate.name = 'faceplate'
     this.parts.push(faceplate)
     this.frontMap = faceplate.material.map as T.Texture
@@ -357,16 +356,13 @@ export class Bench {
   }
   customise(look: Appearance) {
     const finish = finishesByName[look.finish]
-    if (look.finish !== this.look.finish || look.front !== this.look.front) {
+    if (look.finish !== this.look.finish) {
       this.finishCase(finish)
-      this.frontMap.image = plate(finish, look.front).canvas
+      this.frontMap.image = plate(finish).canvas
       this.frontMap.needsUpdate = true
       this.previous = ''
     }
-    if (look.rear !== this.look.rear) {
-      this.rearMap.image = rearPlate(look.rear)
-      this.rearMap.needsUpdate = true
-    }
+    if (look.stickers !== this.look.stickers) this.decals.sync(look.stickers)
     this.look = look
   }
   resize() {
@@ -446,6 +442,16 @@ export class Bench {
       a = Math.PI
       to = new T.Vector3(0, 0, -88)
     }
+    if (mode === 'Left' || mode === 'Right') {
+      a = ((mode === 'Right' ? 1 : -1) * Math.PI) / 2
+      to = blank
+      z = 0.9
+    }
+    if (mode === 'Top' || mode === 'Bottom') {
+      b = (mode === 'Top' ? 1 : -1) * maxPitch
+      z = 0.86
+      to = blank
+    }
     if (mode === 'Main CRT') {
       z = 2.45
       to = vector(157, 119)
@@ -480,10 +486,17 @@ export class Bench {
   }
   orbit(yaw: number, pitch: number) {
     ++this.motion
+    const previous = this.facing()
     this.yaw += yaw
-    this.pitch = clamp(this.pitch + pitch, -0.04, 1.15)
-    this.actions.manual()
+    this.pitch = clamp(this.pitch + pitch, -maxPitch, maxPitch)
+    this.actions.manual(previous !== this.facing())
     this.render()
+  }
+  facing(): Side {
+    const v = new T.Vector3().setFromSphericalCoords(1, Math.PI / 2 - this.pitch, this.yaw)
+    if (Math.abs(v.y) > Math.max(Math.abs(v.x), Math.abs(v.z))) return v.y > 0 ? 'Top' : 'Bottom'
+    if (Math.abs(v.x) > Math.abs(v.z)) return v.x > 0 ? 'Right' : 'Left'
+    return v.z > 0 ? 'Front' : 'Rear'
   }
   press(id: string, down: boolean) {
     const button = this.faces.find((f) => f.id === id)
@@ -524,12 +537,16 @@ export class Bench {
       angle: this.dials.find((d) => d.k.key === id)?.pivot.rotation.z,
     }
   }
-  pick(e: PointerEvent | MouseEvent, labels = this.state.learning) {
+  aim(e: MouseEvent) {
     const rect = this.canvas.getBoundingClientRect()
     this.ray.setFromCamera(
       new T.Vector2(((e.clientX - rect.x) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.y) / rect.height) * 2),
       this.camera,
     )
+    return this.ray
+  }
+  pick(e: PointerEvent | MouseEvent, labels = this.state.learning) {
+    this.aim(e)
     const hit = this.ray.intersectObjects(this.parts, false)[0]
     const name = hit?.object.name
     if (labels && name === 'faceplate' && hit.uv) {
@@ -553,6 +570,7 @@ export class Bench {
           u: number
           shift: boolean
           centre?: { x: number; y: number }
+          sticker?: ReturnType<Decals['begin']>
           moved: boolean
           orig: number
         }
@@ -561,7 +579,10 @@ export class Bench {
       if (drag || e.button !== 0) return
       clearTimeout(focusTimer)
       ++this.motion
-      const { id, u, v } = this.pick(e),
+      const hit = this.pick(e),
+        sticker = this.decals.begin(this.ray),
+        { u, v } = hit,
+        id = sticker ? undefined : hit.id,
         learning = this.state.learning,
         key = !learning && id && isKnob(id) ? id : undefined
       const orig = key ? value(this.state.p, key, this.state.volume) : 0
@@ -571,6 +592,7 @@ export class Bench {
         y: e.clientY,
         startY: e.clientY,
         id,
+        sticker,
         key,
         learning,
         tracing: !learning && (id === 'scope' || id === 'spectrum') && actions.point(id, u, v, 'start'),
@@ -587,6 +609,12 @@ export class Bench {
     canvas.onpointermove = (e) => {
       if (!drag) {
         const { id } = this.pick(e)
+        const overPrint = this.decals.pick(this.ray) >= 0
+        if (overPrint || this.decals.active) {
+          canvas.style.cursor = overPrint ? 'move' : 'crosshair'
+          actions.hover(undefined, 0, 0)
+          return
+        }
         const learning = this.state.learning
         const dial = id && isKnob(id)
         canvas.style.cursor = !id ? 'grab' : learning ? 'help' : dial ? 'ns-resize' : 'pointer'
@@ -597,9 +625,14 @@ export class Bench {
       const d = drag,
         dx = e.clientX - d.x,
         dy = e.clientY - d.y
-      if (!d.moved && Math.hypot(dx, dy) < (d.learning ? 7 : 2)) return
+      if (!d.moved && Math.hypot(dx, dy) < (d.learning || (d.sticker && e.pointerType === 'touch') ? 7 : 2))
+        return
       d.moved = true
-      if (d.key) {
+      if (d.sticker?.move) {
+        d.sticker.move(this.aim(e))
+        canvas.style.cursor = 'move'
+        this.render()
+      } else if (d.key) {
         const key = d.key
         const travel = (fine: boolean) => dialTravel(key, this.state.sensitivity, fine)
         if (d.centre) {
@@ -643,7 +676,10 @@ export class Bench {
       drag = undefined
       if (d.id && !d.learning) this.press(d.id, false)
       this.quality(false)
-      if (d.key) {
+      if (d.sticker) {
+        d.sticker.end(d.moved)
+        this.render()
+      } else if (d.key) {
         actions.dial(d.key, d.orig, 'end')
         if (!d.moved && !this.state.learning) {
           // Opening the drawer moves the instrument. Give a double click
@@ -668,6 +704,10 @@ export class Bench {
       drag = undefined
       if (d.id && !d.learning) this.press(d.id, false)
       this.quality(false)
+      if (d.sticker) {
+        d.sticker.end(d.moved, true)
+        this.render()
+      }
       if (d.key) actions.dial(d.key, d.orig, 'cancel')
       if (d.tracing && d.id) actions.point(d.id, 0, 0, 'cancel')
       if (canvas.hasPointerCapture(d.pointer)) canvas.releasePointerCapture(d.pointer)
@@ -685,6 +725,7 @@ export class Bench {
       clearTimeout(focusTimer)
       if (this.state.learning) return
       const { id } = this.pick(e)
+      if (this.decals.active || this.decals.pick(this.ray) >= 0) return
       if (id === 'scope' || id === 'spectrum') actions.expand(id)
       if (!id) {
         const printed = this.pick(e, true).id
@@ -700,7 +741,7 @@ export class Bench {
     canvas.onwheel = (e) => {
       e.preventDefault()
       const { id } = this.pick(e)
-      if (!drag && !this.state.learning && id && isKnob(id)) {
+      if (!drag && !this.state.learning && !this.decals.active && id && isKnob(id)) {
         actions.nudge(id, -Math.sign(e.deltaY) * (e.shiftKey && id.endsWith('.hz') ? 0.1 : 1))
         actions.hover(id, e.clientX, e.clientY)
         return

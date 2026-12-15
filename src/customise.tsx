@@ -1,15 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { Ban, Check, RotateCcw } from 'lucide-preact'
+import { Check, Minus, Move, Plus, RotateCcw, RotateCw, Sticker as StickerIcon, Trash2 } from 'lucide-preact'
 import {
+  bounds,
   classics,
   finishes,
   finishesByName,
+  maxSize,
+  minSize,
   original,
+  place,
   portraits,
+  positionSticker,
   rooms,
+  sides,
+  stickerLimit,
   type Finish,
+  type Placement,
+  type Side,
   type Sticker,
 } from './appearance'
+import { clamp } from './state'
 import { loadPortraits, printSticker } from './stickers'
 import { lab as m } from './lab'
 import { Meter } from './meter'
@@ -43,17 +53,129 @@ function Badge({ id }: { id: Sticker }) {
     const c = ref.current?.getContext('2d')
     if (print && c) c.drawImage(print, 0, 0, 192, 192)
   }, [id])
-  return id === 'None' ? <Ban /> : <canvas ref={ref} width="192" height="192" />
+  return <canvas ref={ref} width="192" height="192" />
 }
 
+function StickerTools({ print, change }: { print: Placement; change: (p: Placement) => void }) {
+  const { w, h } = bounds(print.side)
+  const adjust = (key: 'size' | 'angle' | 'x' | 'y', value: number) =>
+    change(positionSticker({ ...print, [key]: value }))
+  return (
+    <>
+      {(['size', 'angle'] as const).map((key) => {
+        const size = key === 'size'
+        const value = print[key]
+        const step = (delta: number) =>
+          adjust(
+            key,
+            size ? clamp(value + delta * 8, minSize, maxSize) : ((value + delta * 15 + 540) % 360) - 180,
+          )
+        return (
+          <div class="print-slider" key={key}>
+            <label for={`print-${key}`}>
+              {size ? 'Size' : 'Rotation'}
+              <b>
+                {value}
+                {size ? '%' : '°'}
+              </b>
+            </label>
+            <button
+              aria-label={size ? 'Decrease sticker size' : 'Rotate sticker left'}
+              disabled={size && value === minSize}
+              onClick={() => step(-1)}
+            >
+              {size ? <Minus /> : <RotateCcw />}
+            </button>
+            <input
+              type="range"
+              id={`print-${key}`}
+              aria-label={size ? 'Sticker size' : 'Sticker rotation'}
+              min={size ? minSize : -180}
+              max={size ? maxSize : 180}
+              value={value}
+              onInput={(e) => adjust(key, e.currentTarget.valueAsNumber)}
+            />
+            <button
+              aria-label={size ? 'Increase sticker size' : 'Rotate sticker right'}
+              disabled={size && value === maxSize}
+              onClick={() => step(1)}
+            >
+              {size ? <Plus /> : <RotateCw />}
+            </button>
+          </div>
+        )
+      })}
+      <details class="print-position">
+        <summary>
+          <Move /> Position · {print.side}
+        </summary>
+        <label class="pair">
+          Move to
+          <select
+            value={print.side}
+            onChange={(e) => {
+              const side = e.currentTarget.value as Side
+              const { x, y } = place(print.design, side, m.look.stickers)
+              change({ ...print, side, x, y })
+              m.move(side)
+            }}
+          >
+            {sides.map((side) => (
+              <option key={side}>{side}</option>
+            ))}
+          </select>
+        </label>
+        {(['x', 'y'] as const).map((key) => (
+          <label class="pair" key={key}>
+            {key === 'x' ? 'Horizontal' : 'Vertical'}
+            <input
+              type="range"
+              min={key === 'x' ? -w : -h}
+              max={key === 'x' ? w : h}
+              value={print[key]}
+              onInput={(e) => adjust(key, e.currentTarget.valueAsNumber)}
+            />
+          </label>
+        ))}
+      </details>
+    </>
+  )
+}
+
+function showStickers() {
+  document.querySelector('.sticker-book')?.scrollIntoView({ block: 'start' })
+}
 function StickerBook() {
-  const [flatSide, setFlatSide] = useState<'front' | 'rear'>('front')
-  const side = m.fallback ? flatSide : m.camera === 'Rear' ? 'rear' : 'front'
+  const bench = m.expanded || m.fallback ? undefined : m.bench
+  const side = (m.customCamera && bench ? bench.facing() : sides.find((s) => s === m.camera)) ?? 'Front'
+  const prints = m.look.stickers
+  const [selected, select] = useState(-1)
+  const current = prints[selected]
+  const latest = prints.findLast((p) => p.side === side)
   const [ready, setReady] = useState(() => !!printSticker(portraits[0]))
-  const book = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    if (location.pathname.endsWith('/stickers.html')) book.current?.scrollIntoView({ block: 'start' })
+    if (location.pathname.endsWith('/stickers.html')) showStickers()
   }, [])
+  const change = (index: number, p: Placement) => {
+    const list = m.look.stickers
+    if (list[index] !== p) m.customise({ stickers: list.map((item, i) => (i === index ? p : item)) })
+    if (selected !== index) {
+      select(index)
+      showStickers()
+    }
+  }
+  useLayoutEffect(() => {
+    if (!current && selected !== -1) select(-1)
+    bench?.decals.edit({ selected, change })
+    bench?.render()
+  }, [bench, selected, prints.length])
+  useLayoutEffect(
+    () => () => {
+      bench?.decals.edit()
+      bench?.render()
+    },
+    [bench],
+  )
   useEffect(() => {
     if (!ready)
       void loadPortraits().then(
@@ -61,48 +183,104 @@ function StickerBook() {
         () => m.notice('Sticker sheet unavailable.'),
       )
   }, [ready])
-  const view = (place: typeof side) => {
-    if (m.fallback) setFlatSide(place)
-    else m.move(place === 'front' ? 'Front' : 'Rear')
-  }
+  const full = prints.length >= stickerLimit
   const option = (id: Sticker, number?: number) => {
-    const disabled = number !== undefined && !ready
+    const loading = number !== undefined && !ready
     return (
       <button
         key={id}
-        aria-label={`${side} sticker: ${id}`}
-        title={id}
-        disabled={disabled}
-        aria-pressed={m.look[side] === id}
+        aria-label={`${side.toLowerCase()} sticker: ${id}`}
+        title={`Add ${id} to ${side}`}
+        disabled={loading || full}
+        aria-pressed={(current?.side === side ? current : latest)?.design === id}
         onClick={() => {
-          const visible =
-            side === 'rear' ? m.camera === 'Rear' : ['Bench view', 'Orbit', 'Front'].includes(m.camera)
-          if (m.customCamera || !visible) view(side)
-          m.customise({ [side]: id })
+          if (
+            m.expanded ||
+            (bench && bench.zoom > 1.15) ||
+            ['Main CRT', 'Spectrum', 'Controls'].includes(m.camera)
+          )
+            m.move(side)
+          m.customise({ stickers: [...prints, place(id, side, prints)] })
+          select(prints.length)
+          showStickers()
         }}
       >
-        {!disabled && <Badge id={id} />}
-        {number !== undefined && (
-          <span>
-            <b>0{number}</b> {id}
-          </span>
-        )}
+        {!loading && <Badge id={id} />}
+        <span>
+          {number !== undefined && <b>0{number} </b>}
+          {id}
+        </span>
       </button>
     )
   }
   return (
-    <section class="sticker-book" aria-label="Case stickers" ref={book}>
+    <section class="sticker-book" aria-label="Case stickers">
       <div class="spread">
-        <b>Case stickers</b>
-        <div class="tabs">
-          <button aria-pressed={side === 'front'} onClick={() => view('front')}>
-            Front
+        <b>
+          Case stickers{' '}
+          <small>
+            {prints.length} / {stickerLimit}
+          </small>
+        </b>
+        {current && (
+          <button class="link" onClick={() => select(-1)}>
+            <Check /> Done
           </button>
-          <button aria-pressed={side === 'rear'} onClick={() => view('rear')}>
-            Rear
-          </button>
-        </div>
+        )}
       </div>
+      <fieldset class="tabs" aria-label="View case side">
+        {sides.map((s) => (
+          <button key={s} aria-pressed={side === s} onClick={() => m.move(s)}>
+            {s}
+          </button>
+        ))}
+      </fieldset>
+      {prints.length > 0 && (
+        <div class="print-editor">
+          <div class="print-choice">
+            <select
+              aria-label="Edit sticker"
+              value={selected}
+              onChange={(e) => {
+                const i = Number(e.currentTarget.value)
+                select(i)
+                if (prints[i]) m.move(prints[i].side)
+              }}
+            >
+              <option value={-1}>Edit a sticker…</option>
+              {prints.map((p, i) => (
+                <option key={i} value={i}>
+                  {i + 1}. {p.design} · {p.side}
+                </option>
+              ))}
+            </select>
+            {current && (
+              <button
+                onClick={() => {
+                  m.customise({ stickers: prints.filter((_, i) => i !== selected) })
+                  select(-1)
+                }}
+              >
+                <Trash2 /> Remove
+              </button>
+            )}
+          </div>
+          {current && <StickerTools print={current} change={(p) => change(selected, p)} />}
+          {!m.fallback && (
+            <small>
+              {current
+                ? 'Drag the sticker or tap the case to move it. Place it near an edge to wrap it.'
+                : 'Select a sticker here or drag it on the case.'}{' '}
+              Drag the bare case to orbit.
+            </small>
+          )}
+        </div>
+      )}
+      <small>
+        {full
+          ? 'Remove a sticker to make room for another.'
+          : `Choose a design to add it to the ${side.toLowerCase()}.`}
+      </small>
       <div class="badges">{classics.map((id) => option(id))}</div>
       <div class="badges portraits">{portraits.map((id, i) => option(id, i + 1))}</div>
     </section>
@@ -115,6 +293,9 @@ export function Customise() {
     <>
       <div class="spread">
         <b>Instrument skin</b>
+        <button class="link" onClick={showStickers}>
+          <StickerIcon /> Stickers
+        </button>
         <button class="link" onClick={() => m.customise(original)}>
           <RotateCcw /> Reset style
         </button>

@@ -290,7 +290,7 @@ export class Lab {
         import('./scene/bench'),
         document.fonts.load('700 16px "Inter Variable"'),
         document.fonts.load('600 16px "IBM Plex Mono"'),
-        (isPortrait(this.look.front) || isPortrait(this.look.rear)) &&
+        this.look.stickers.some(({ design }) => isPortrait(design)) &&
           loadPortraits().catch(() => this.notice('Sticker sheet unavailable.')),
       ])
       this.bench = new Bench(
@@ -300,9 +300,9 @@ export class Lab {
           button: (id) => this.button(id),
           camera: (c) => this.move(c),
           expand: (id) => this.expand(id),
-          manual: () => {
+          manual: (sideChanged) => {
             this.preview()
-            if (!this.customCamera || this.cameraMenu) {
+            if (!this.customCamera || this.cameraMenu || (sideChanged && this.panel === 'Customise')) {
               this.customCamera = true
               this.cameraMenu = false
               this.refresh()

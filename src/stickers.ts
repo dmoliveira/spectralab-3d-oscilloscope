@@ -29,7 +29,7 @@ export function loadPortraits() {
 }
 export function printSticker(id: Sticker) {
   const cached = prints.get(id)
-  if (cached || id === 'None' || isPortrait(id)) return cached
+  if (cached || isPortrait(id)) return cached
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 240
   const c = canvas.getContext('2d') as CanvasRenderingContext2D
@@ -86,17 +86,4 @@ export function printSticker(id: Sticker) {
   }
   prints.set(id, canvas)
   return canvas
-}
-export function applySticker(c: CanvasRenderingContext2D, id: Sticker, x: number, y: number, size: number) {
-  const print = printSticker(id)
-  if (!print) return
-  c.save()
-  c.translate(x, y)
-  c.rotate(isPortrait(id) ? -0.055 : -0.14)
-  c.imageSmoothingQuality = 'high'
-  c.shadowColor = '#070c1490'
-  c.shadowBlur = 4
-  c.shadowOffsetY = 2
-  c.drawImage(print, -size / 2, -size / 2, size, size)
-  c.restore()
 }
