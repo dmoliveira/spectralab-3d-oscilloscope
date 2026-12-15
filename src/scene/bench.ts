@@ -20,6 +20,10 @@ export type Actions = {
   mark: (screen: string, x: number) => void
 }
 const front = 180
+// The switch bodies and their labels are scene children, not children of the faceplate.
+const buttonDepth = front + 3
+const faceDepth = 6.2
+const buttonTravel = 1.8
 const blank = new T.Vector3()
 const vector = (x: number, y: number, z = 0) => new T.Vector3(x - 290, 150 - y, z + front)
 // The orbit profiler can isolate the cost of specular/metallic shading on the painted parts.
@@ -332,9 +336,9 @@ export class Bench {
       this.parts.push(hit)
     }
     for (const b of buttons) {
-      const obj = box(scene, b.x - 290, 150 - b.y, 3, b.w + 0.7, b.h + 0.7, 6.2, 1.6, black)
+      const obj = box(scene, b.x - 290, 150 - b.y, buttonDepth, b.w + 0.7, b.h + 0.7, 6.2, 1.6, black)
       const c = surface(b.w, b.h, 6)
-      const face = decal(scene, b.x, b.y, 6.2, b.w, b.h, c.canvas)
+      const face = decal(scene, b.x, b.y, faceDepth, b.w, b.h, c.canvas)
       this.faces.push({ id: b.id, c, face, obj })
       face.name = obj.name = b.id
       this.parts.push(face, obj)
@@ -482,8 +486,9 @@ export class Bench {
   press(id: string, down: boolean) {
     const button = this.faces.find((f) => f.id === id)
     if (!button) return
-    button.obj.position.z = down ? 1.2 : 3
-    button.face.position.z = down ? 4.4 : 6.2
+    const inset = down ? buttonTravel : 0
+    button.obj.position.z = buttonDepth - inset
+    button.face.position.z = front + faceDepth - inset
     this.render()
   }
   quality(dragging: boolean) {

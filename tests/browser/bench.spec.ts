@@ -2,6 +2,41 @@ import { expect, test, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
+test('the physical power rocker works repeatedly at the same position, even during discharge', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 reference')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('./?diagnostics=1')
+  const rocker = () =>
+    page.locator('#bench').evaluate((el) => {
+      type Part = { x: number; y: number; charge: number; index: number; calls: number }
+      return (el as HTMLCanvasElement & { inspectPart?: (id: string) => Part }).inspectPart?.('power')
+    })
+  await expect.poll(async () => (await rocker())?.calls).toBeGreaterThan(0)
+  const start = await rocker()
+  if (!start) throw Error('Missing power switch')
+  const press = () => page.mouse.click(start.x, start.y)
+  const charge = async () => (await rocker())?.charge
+  await press()
+  await expect(button(page, 'Power on')).toBeVisible()
+  await expect.poll(charge).toBe(0)
+  const off = await rocker()
+  if (!off) throw Error('Missing switch in standby')
+  expect(Math.hypot(off.x - start.x, off.y - start.y)).toBeLessThan(4)
+  await press()
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect.poll(charge).toBe(1)
+  await expect.poll(async () => (await rocker())?.index).toBeGreaterThan(off.index)
+  await press()
+  await expect.poll(charge, { intervals: [16] }).toBeLessThan(1)
+  expect(await charge()).toBeGreaterThan(0)
+  await press()
+  await expect.poll(charge).toBe(1)
+  await expect(button(page, 'Enable audio')).toBeVisible()
+})
+
 test('Learn explains the 3D faceplate without operating it or changing a running lab', async ({
   page,
   browserName,
