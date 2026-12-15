@@ -13,7 +13,7 @@ const notices = await Promise.all(
   packages.map(async (pkg) => `${pkg}\n${await readFile(`node_modules/${pkg}/LICENSE`, 'utf8')}`),
 )
 await writeFile('dist/third-party-licences.txt', notices.join('\n\n'))
-const pages = ['index.html', 'customise.html', 'stickers.html', 'maths.html', 'learn.html']
+const pages = ['index.html', 'customise.html', 'stickers.html', 'maths.html', 'learn.html', 'analysis.html']
 const files = ['./', ...pages.map((page) => `./${page}`)]
 const template = await readFile('dist/index.html', 'utf8')
 hash.update(template)

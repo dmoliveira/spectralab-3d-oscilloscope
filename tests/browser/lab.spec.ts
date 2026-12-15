@@ -307,4 +307,7 @@ test('a returning tab can update a stale shell and reopen the new panels offline
   await page.goto('./learn.html')
   await button(page, 'Spectrum analyser').click()
   await expect(page.locator('aside h2')).toHaveText('Spectrum analyser')
+  await page.goto('./analysis.html')
+  await expect(page.getByLabel('Workspace', { exact: true })).toHaveValue('Analysis')
+  await expect(page.locator('#scope')).toBeVisible()
 })
