@@ -9,11 +9,13 @@ import {
   position,
   readPreset,
   round,
+  schema,
   shapes,
   spec,
   value,
   type Key,
   type Patch,
+  type Sensitivity,
 } from './state'
 import { check, labs, observation, preset, type Reading } from './lessons'
 import { Displays, type View } from './displays'
@@ -38,6 +40,8 @@ export type Panel =
   | 'Visual maths'
   | 'Customise'
 export type Section = 'A' | 'B' | 'Scope' | 'FFT' | 'Display'
+export const layouts = ['Bench', 'Analysis', 'Mathematics', 'Learning'] as const
+export type Screen = 'scope' | 'spectrum' | 'split'
 export class Lab {
   p = initial()
   look = readAppearance()
@@ -57,6 +61,14 @@ export class Lab {
   customCamera = false
   commandsOpen = false
   tab = 'Scope'
+  layout: (typeof layouts)[number] = 'Bench'
+  screen: Screen = 'split'
+  split = 62
+  bin?: number
+  locks = { time: false, vertical: false, length: false }
+  sensitivity: Sensitivity = 'Normal'
+  snapHz = 0
+  rotary = false
   intro = !this.look.meter
   fallback = false
   cameraMenu = false
@@ -75,6 +87,10 @@ export class Lab {
   verified = false
   progress: number[] = []
   marks = [0, 0]
+  levels = [-0.2, 0.2]
+  amplitude = false
+  brush?: [number, number]
+  draggingMark?: number
   nextMark = 0
   notes = ''
   name = ''
@@ -111,6 +127,9 @@ export class Lab {
   get current() {
     return this.frame?.revision === this.revision ? this.frame : undefined
   }
+  get expanded() {
+    return this.layout !== 'Bench'
+  }
   get view(): View {
     const control = this.lab?.control
     const learning = this.panel === 'Learn'
@@ -128,9 +147,24 @@ export class Lab {
         : this.panel === 'Experiment' && control && control.includes('.')
           ? (control as Key)
           : this.selected,
-      marks: this.marks,
-      markMode: this.id === 7 ? 'bins' : this.id === 0 || this.panel === 'Inspect' ? 'time' : 'off',
+      marks: this.amplitude && this.id !== 7 && this.id !== 0 ? this.levels : this.marks,
+      markMode:
+        this.id === 7
+          ? 'bins'
+          : this.id === 0
+            ? 'time'
+            : this.id !== 9 && (this.panel === 'Inspect' || this.expanded)
+              ? this.amplitude
+                ? 'amplitude'
+                : 'time'
+              : 'off',
+      sensitivity: this.sensitivity,
+      snapHz: this.snapHz,
+      rotary: this.rotary,
+      brush: this.brush,
       angle: this.angle,
+      speed: this.speed,
+      bin: this.bin,
       rotation: this.rotation,
     }
   }
@@ -201,7 +235,7 @@ export class Lab {
       const last = this.entries.find((e) => e.name === 'Autosave')
       if (last) {
         this.notes = last.notes
-        this.p = last.p
+        this.p = schema.parse(last.p)
         this.id = last.id
         this.intro = false
         if (this.lab) this.panel = 'Experiment'
@@ -624,8 +658,13 @@ export class Lab {
     this.id = id
     this.p = p
     this.history = []
+    this.bin = undefined
     this.future = []
     this.marks = [0, 0]
+    this.amplitude = false
+    this.levels = [-0.2, 0.2]
+    this.brush = undefined
+    this.draggingMark = undefined
     this.nextMark = 0
     this.hints = 0
     this.prediction = ''
@@ -669,7 +708,7 @@ export class Lab {
   }
   stepProjection(degrees: number) {
     this.animate(0)
-    this.angle = (this.angle + degrees + 360) % 360
+    this.angle += degrees
     this.paint()
   }
   animate(speed: number) {
@@ -677,7 +716,7 @@ export class Lab {
     cancelAnimationFrame(this.animation)
     let then = performance.now()
     const tick = (now: number) => {
-      if (this.run) this.angle = (this.angle + Math.min(100, now - then) * 0.09 * speed) % 360
+      if (this.run) this.angle += Math.min(100, now - then) * 0.09 * speed
       then = now
       this.animation = requestAnimationFrame(tick)
     }
@@ -748,7 +787,7 @@ export class Lab {
   }
   restore(entry: RecordEntry) {
     this.notes = entry.notes
-    this.load(entry.p, entry.id)
+    this.load(schema.parse(entry.p), entry.id)
     this.move(entry.camera)
     this.capture = entry.capture
     this.notice(

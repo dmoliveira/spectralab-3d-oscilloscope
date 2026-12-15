@@ -1,4 +1,6 @@
-import { clamp, hz, round, time, type Display, type Patch, type Key } from './state'
+import { clamp, hz, round, time, type Display, type Patch, type Key, type Sensitivity } from './state'
+import { axes, pathName, phasors } from './axes'
+import { binPosition, frequencyAt, hiddenPeak, spectrumBand } from './ranges'
 import type { Reading } from './lessons'
 import { db } from './dsp/analysis'
 import { tau, terms } from './dsp/engine'
@@ -16,8 +18,14 @@ export type View = {
   learning: boolean
   highlight?: Key | Part
   marks: number[]
-  markMode: 'time' | 'bins' | 'off'
+  markMode: 'time' | 'amplitude' | 'bins' | 'off'
+  sensitivity: Sensitivity
+  snapHz: number
+  rotary: boolean
+  brush?: [number, number]
   angle: number
+  speed: number
+  bin?: number
   rotation: number
 }
 export const dimensions = { scope: [268, 134], spectrum: [150, 134] }
@@ -33,12 +41,13 @@ export function label(
   size: number,
   colour: string,
   align: CanvasTextAlign = 'left',
+  width = 268,
 ) {
   c.font = `600 ${size}px "IBM Plex Mono",monospace`
   c.textAlign = align
   c.textBaseline = 'middle'
   c.fillStyle = colour
-  c.fillText(str, x, y)
+  c.fillText(str, x, y, width)
 }
 function line(c: C, x: number, y: number, u: number, v: number, colour: string, width = 0.35) {
   c.strokeStyle = colour
@@ -125,8 +134,7 @@ function trace(c: C, x: Float32Array, r: Reading, v: View, col: string, componen
 }
 function theatre(c: C, r: Reading, v: View, history: Float32Array[]) {
   const { p, angle, rotation } = v
-  const phi = ((p.a.phase + angle) * tau) / 360,
-    psi = ((p.b.phase + (angle * p.b.hz) / p.a.hz) * tau) / 360
+  const { phi, psi, magnitude } = phasors(p, angle)
   if (p.plot === 'XY') {
     c.beginPath()
     const z = 12.5 / p.gain
@@ -152,17 +160,29 @@ function theatre(c: C, r: Reading, v: View, history: Float32Array[]) {
     line(c, x, 4, x, 96, '#ffffff60')
     const [ax, ay] = vector(x, y, phi, circle ? 40 : ratio * p.a.peak * Number(p.a.enabled), cyan)
     if (circle) {
-      line(c, ax, ay, 110, ay, amber, 0.55)
+      const u = 110 + 136 * ((((phi / tau) % 1) + 1) % 1)
+      line(c, ax, ay, u, ay, amber, 0.55)
       line(c, ax, ay, ax, 50, mint, 0.6)
-      c.beginPath()
-      for (let i = 0; i <= 400; i++) c.lineTo(110 + i * 0.34, 50 - 40 * Math.sin(phi - (i * tau) / 400))
-      glow(c, amber, v.fx)
+      for (const [fn, col] of [
+        [Math.cos, cyan],
+        [Math.sin, amber],
+      ] as const) {
+        c.beginPath()
+        for (let i = 0; i <= 400; i++) c.lineTo(110 + i * 0.34, 50 - 40 * fn((i * tau) / 400))
+        glow(c, col, v.fx)
+        dot(c, u, 50 - 40 * fn(phi), 2, col)
+      }
+      line(c, u, 5, u, 94, mint, 0.65)
+      label(c, 'cos', 117, 6, 5.4, cyan)
+      label(c, 'sin', 145, 6, 5.4, amber)
+      for (let i = 0; i < 5; i++)
+        label(c, `${i * 90}°`, 110 + i * 34, 96, 4.6, mint, i === 4 ? 'right' : 'center')
     } else {
       const [bx, by] = vector(ax, ay, psi, ratio * p.b.peak * Number(p.b.enabled), amber)
       line(c, x, y, bx, by, mint, 1.4)
       dot(c, bx, by, 1.7, mint)
-      label(c, 'A → B', 9, 10, 6, cyan)
-      label(c, `|A+B| ${round(Math.hypot(bx - x, by - y) / ratio)}`, 244, 10, 6, mint, 'right')
+      label(c, `|A+B| ${round(magnitude)} u`, 9, 10, 6, cyan)
+      label(c, `Signal ${pathName(p)}`, 244, 10, 6, mint, 'right')
     }
   } else if (p.plot === 'Helix' || p.plot === 'Harmonic stack') {
     const rot = (rotation * tau) / 360
@@ -187,7 +207,7 @@ function theatre(c: C, r: Reading, v: View, history: Float32Array[]) {
           let h = 0
           if (m === 0) for (let k = 1; k < 2 * n; k += 2) h += Math.sin(k * a) / k
           else h = Math.sin((2 * m - 1) * a) / (2 * m - 1)
-          c.lineTo(26 + i * 0.33 + m * 2.5 * Math.sin(rot), 75 - 6.6 * m - h * 13)
+          c.lineTo(26 + i * 0.33 + m * 2.5 * Math.sin(rot), 75 - 6.6 * m - (h * 13 * 4) / Math.PI)
         }
         glow(c, m ? cyan : mint, v.fx, m ? 0.38 : 1)
       }
@@ -201,7 +221,7 @@ function theatre(c: C, r: Reading, v: View, history: Float32Array[]) {
         const a = clamp((db(row[i]) + 85) / 85, 0, 1)
         if (waterfall) c.lineTo(i * 0.8 + 4 + j * 0.43, 63 + j * 0.35 - 55 * a)
         else {
-          c.fillStyle = `rgb(${15 + a * a * 240},${25 + a * 222},${40 + a * 105})`
+          c.fillStyle = intensity(a)
           c.fillRect(j * 2.5, 100 - i / 2.56, 2.6, 0.55)
         }
       }
@@ -211,11 +231,26 @@ function theatre(c: C, r: Reading, v: View, history: Float32Array[]) {
         c.stroke()
       }
     }
+    if (!waterfall)
+      for (let i = 0; i < 100; i++) {
+        c.fillStyle = intensity(i / 99)
+        c.fillRect(246, 99 - i, 4, 1.1)
+      }
   }
 }
-export function binPosition(p: Patch, r: Reading, f: number) {
-  const max = Math.min(p.span, r.fs / 2)
-  return p.log ? Math.log(Math.max(f, r.fft.df) / r.fft.df) / Math.log(max / r.fft.df) : f / max
+const intensity = (a: number) => `rgb(${15 + a * a * 240},${25 + a * 222},${40 + a * 105})`
+// Scale the axis as well as the trace for over-range sums. Keep the
+// standard 1 u and 0 dB ticks for signals within the reference range.
+function spectrumLevels(fft: Reading['fft'], scale: Patch['scale'], peak: Float32Array) {
+  const density = scale === 'PSD'
+  let maximum = fft.bins[fft.peak]
+  if (density || peak.length) {
+    maximum = 0
+    for (const a of density ? fft.psd : peak) maximum = Math.max(maximum, a)
+  }
+  const fullScale = 2 ** Math.ceil(Math.log2(Math.max(1, maximum)))
+  const decibels = density ? 10 * Math.log10(Math.max(1, maximum)) : db(maximum)
+  return { fullScale, topDb: Math.max(0, Math.ceil(decibels / 6) * 6) }
 }
 export class Displays {
   private reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -223,6 +258,11 @@ export class Displays {
   private held = false
   peak = new Float32Array()
   history: Float32Array[] = []
+  times: number[] = []
+  private historyUpper = 0
+  get elapsed() {
+    return this.times.length ? this.last - this.times[0] : 0
+  }
   last = -1
   revision = -1
   previous = document.createElement('canvas')
@@ -237,30 +277,52 @@ export class Displays {
     this.previous.width = 1000
     this.previous.height = 400
   }
+  changeView(previous: Patch, next: Patch) {
+    if (previous.plot !== next.plot || previous.pan !== next.pan || previous.gain !== next.gain)
+      this.previous.getContext('2d')?.clearRect(0, 0, 1000, 400)
+    if (previous.plot !== next.plot || previous.lower !== next.lower || previous.log !== next.log)
+      this.historyUpper = 0
+  }
   draw(r: Reading, v: View) {
     const { p, fx } = v
-    const { fft, stats: s } = r
+    const { fft } = r
+    const band = spectrumBand(p, r)
     const charge = clamp(v.charge, 0, 1)
     const plain = fx.clean || this.reduced.matches
     const height = !charge ? 0 : plain ? 1 : deflection(charge)
     // Cutting power stops acquisition, but shouldn't light a new HOLD legend.
     if (v.power) this.held = !v.run
     if (!charge || this.revision !== r.revision) this.previous.getContext('2d')?.clearRect(0, 0, 1000, 400)
+    if (this.revision !== r.revision || this.historyUpper !== band.hi) {
+      // A change of automatic span changes the frequency represented by
+      // every pixel. Only combine rows which share an axis.
+      this.historyUpper = band.hi
+      this.history = []
+      this.times = []
+      this.last = -1
+    }
     if (this.revision !== r.revision) {
       this.revision = r.revision
       this.peak = new Float32Array()
-      this.history = []
-      this.last = -1
     }
+    if (fx.hold) {
+      if (this.peak.length !== fft.bins.length) this.peak = fft.bins.slice()
+      else for (let k = 0; k < this.peak.length; k++) this.peak[k] = Math.max(this.peak[k], fft.bins[k])
+    } else if (this.peak.length) this.peak = new Float32Array()
+    const { fullScale, topDb } = spectrumLevels(fft, p.scale, this.peak)
     if ((p.plot === 'Spectrogram' || p.plot === 'Waterfall') && r.index - this.last >= fft.n / 2) {
       const row = new Float32Array(256)
-      for (let i = 0; i < fft.bins.length; i++) {
-        const x = Math.floor(255 * binPosition(p, r, i * fft.df))
+      for (let i = Math.ceil(band.lo / fft.df); i < fft.bins.length; i++) {
+        const x = Math.floor(255 * binPosition(band, i * fft.df))
         if (x > 255) break
         row[x] = Math.max(row[x], fft.bins[i])
       }
       this.history.push(row)
-      if (this.history.length > 100) this.history.shift()
+      this.times.push(r.index)
+      if (this.history.length > 100) {
+        this.history.shift()
+        this.times.shift()
+      }
       this.last = r.index
     }
     for (const main of [true, false]) {
@@ -315,22 +377,41 @@ export class Displays {
             v.marks.forEach((t, i) => {
               const x = (t * W) / (10 * p.time)
               line(c, x, 0, x, 100, i ? amber : cyan, 0.7)
-              label(c, `${i + 1}`, x + 2, 7, 6, i ? amber : cyan)
+              label(
+                c,
+                `${i + 1} · ${time(t)}`,
+                x + (x > 200 ? -2 : 2),
+                7 + i * 9,
+                5.7,
+                i ? amber : cyan,
+                x > 200 ? 'right' : 'left',
+              )
+            })
+          if (v.markMode === 'amplitude')
+            v.marks.forEach((a, i) => {
+              const y = 50 - ((a - p.pan) * 12.5) / p.gain
+              line(c, 0, y, 250, y, i ? amber : cyan, 0.7)
+              label(
+                c,
+                `${i + 1} · ${round(a, 4)} u`,
+                i ? 247 : 3,
+                y > 10 ? y - 5 : y + 5,
+                5.7,
+                i ? amber : cyan,
+                i ? 'right' : 'left',
+              )
             })
         } else theatre(c, r, v, this.history)
       } else {
-        if (!fx.hold || this.peak.length !== fft.bins.length) this.peak = fft.bins.slice()
+        const amplitudes = fx.hold ? this.peak : fft.bins
         c.beginPath()
-        for (let k = p.log ? 1 : 0; k < fft.bins.length; k++) {
-          const x = W * binPosition(p, r, k * fft.df)
-          this.peak[k] = Math.max(this.peak[k], fft.bins[k])
-          const a = this.peak[k]
+        for (let k = Math.max(band.log ? 1 : 0, Math.floor(band.lo / fft.df)); k < fft.bins.length; k++) {
+          const x = W * binPosition(band, k * fft.df)
+          const a = amplitudes[k]
           const y =
             p.scale === 'Peak'
-              ? 100 - a * 90
-              : p.scale === 'PSD'
-                ? -10 * Math.log10(Math.max(1e-12, fft.psd[k]))
-                : 4 - db(a)
+              ? 100 - (a * 90) / fullScale
+              : 4 + topDb - (p.scale === 'PSD' ? 10 * Math.log10(Math.max(1e-12, fft.psd[k])) : db(a))
           c.lineTo(x, Math.min(100, y))
           if (x >= W) break
         }
@@ -343,10 +424,28 @@ export class Displays {
         c.fillStyle = fill
         c.fill()
         if (v.markMode === 'bins')
-          v.marks.forEach((f) => {
-            const x = W * binPosition(p, r, f)
+          v.marks.forEach((f, i) => {
+            if (band.log && !f) return
+            const x = W * binPosition(band, f)
             line(c, x, 0, x, 100, cyan, 0.6)
+            label(
+              c,
+              `${i + 1} · ${hz(f)}`,
+              x + (x > 78 ? -2 : 2),
+              7 + i * 8,
+              5,
+              cyan,
+              x > 78 ? 'right' : 'left',
+            )
           })
+        if (v.bin !== undefined && (!band.log || v.bin > 0)) {
+          const x = W * binPosition(band, v.bin * fft.df)
+          line(c, x, 0, x, 100, cyan, 0.7)
+        }
+        if (v.brush) {
+          c.fillStyle = '#6ddefa40'
+          c.fillRect(v.brush[0] * W, 0, (v.brush[1] - v.brush[0]) * W, 100)
+        }
       }
       c.restore()
       if (!fx.clean) {
@@ -361,57 +460,30 @@ export class Displays {
         this.grain.paint(c, w, fx.noise, v.power && v.run && !plain)
       }
       if (main) {
-        const simple = p.mix === 'A' || p.mix === 'B'
-        const channel = p.mix === 'B' ? p.b : p.a
-        label(
-          c,
-          p.plot === 'Scope'
-            ? simple
-              ? `CH ${p.mix}   ${channel.enabled ? hz(channel.hz) : 'OFF'}`
-              : `${p.mix}   ${hz(p.a.hz)} / ${hz(p.b.hz)}`
-            : p.plot.toUpperCase(),
-          9,
-          8.5,
-          6.8,
-          col,
-        )
-        label(
-          c,
-          this.held
-            ? 'HOLD'
-            : r.locked
-              ? `TRIG ${p.edge === 'Rising' ? '↑' : '↓'} ${p.trigger.toUpperCase()}`
-              : p.mode === 'Auto'
-                ? 'FREE RUN'
-                : 'WAITING FOR TRIGGER',
-          259,
-          8.5,
-          6.1,
-          col,
-          'right',
-        )
-        label(c, `${time(p.time)}/div`, 9, 125, 6.4, col)
-        label(c, `${p.gain} u/div`, 134, 125, 6.4, col, 'center')
-        label(c, `P-P ${s.pp.toFixed(3)}`, 259, 125, 6.4, col, 'right')
+        const { top, status, bottom } = axes({ ...v, run: !this.held }, r, this.elapsed / r.fs)
+        label(c, top, 9, 8.5, 6.8, col, 'left', 153)
+        label(c, status, 259, 8.5, 6.3, col, 'right', 94)
+        label(c, bottom[0], 9, 125, 6.4, col, 'left', 79)
+        label(c, bottom[1], 134, 125, 6.4, col, 'center', 86)
+        label(c, bottom[2], 259, 125, 6.4, col, 'right', 79)
       } else {
-        label(c, `${p.sampler ? 'DFT' : 'FFT'}  ${p.scale}`, 8, 8.7, 6.4, col)
-        label(c, fft.bins[fft.peak] > 1e-6 ? hz(fft.df * fft.peak) : '—', 142, 8.7, 6.4, col, 'right')
+        const hidden = hiddenPeak(p, r, band)
+        const scale = p.scale === 'PSD' ? 'PSD dB' : p.scale === 'Peak' ? 'Peak u' : p.scale
+        label(c, `${p.sampler ? 'DFT' : 'FFT'} ${scale} · ${pathName(p)}`, 6, 8.7, 6.1, col, 'left', 73)
+        const peak =
+          hidden !== undefined
+            ? `${hidden > band.hi ? '→' : '←'} ${hz(hidden)}`
+            : fft.bins[fft.peak] > 1e-6
+              ? `Bin ${hz(fft.df * fft.peak)}`
+              : '—'
+        label(c, peak, 144, 8.7, 6.4, hidden !== undefined ? '#ffae7e' : col, 'right', 62)
         for (const i of [0, 1, 2, 3, 4]) {
-          const y = p.scale === 'Peak' ? 1 - i * 0.25 : -i * 24
-          label(
-            c,
-            `${y}`,
-            17,
-            16 + (p.scale === 'Peak' ? 10 + i * 22.5 : p.scale === 'PSD' ? i * 24 : 4 + i * 24),
-            4.7,
-            col,
-            'right',
-          )
+          const y = p.scale === 'Peak' ? fullScale * (1 - i * 0.25) : topDb - i * 24
+          label(c, `${y}`, 17, 16 + (p.scale === 'Peak' ? 10 + i * 22.5 : 4 + i * 24), 4.7, col, 'right')
         }
-        const span = Math.min(p.span, r.fs / 2)
-        label(c, p.log ? hz(fft.df) : '0', 20, 125, 5.8, col)
-        if (!p.log) label(c, hz(span / 2), 81, 125, 5.8, col, 'center')
-        label(c, hz(span), 143, 125, 5.8, col, 'right')
+        label(c, hz(band.lo), 20, 125, 5.8, col, 'left', 36)
+        label(c, hz(frequencyAt(band, 0.5)), 81, 125, 5.8, col, 'center', 40)
+        label(c, hz(band.hi), 143, 125, 5.8, col, 'right', 39)
       }
       if (charge < 1) {
         c.setTransform(4, 0, 0, 4, 0, 0)
