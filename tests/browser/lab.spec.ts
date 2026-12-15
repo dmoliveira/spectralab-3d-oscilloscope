@@ -205,6 +205,9 @@ test('all measured labs with Canvas fallback on narrow screens', async ({ page, 
   await button(page, 'Finish').click()
   await expect(page.getByText('11 of 11 completed')).toBeVisible()
   await expect(button(page, 'Enable audio')).toBeVisible()
+  await button(page, 'Reset lesson progress').click()
+  await button(page, 'Guided labs').click()
+  await expect(page.getByText('0 of 11 completed')).toBeVisible()
 })
 
 test('capture, numeric CSV, saved data and JSON round trip', async ({ page }) => {
@@ -240,6 +243,15 @@ test('capture, numeric CSV, saved data and JSON round trip', async ({ page }) =>
   await expect(pass(page)).toBeVisible()
   await button(page, 'Notebook').click()
   await expect(page.getByLabel('Lab notes')).toHaveValue('Two active generators · <text>')
+  await expect(button(page, 'Visible trace CSV')).toBeVisible()
+  await page.getByLabel('Import preset').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":-1}'),
+  })
+  await expect(page.getByRole('status')).toContainText('Invalid preset')
+  await expect(page.getByLabel('Lab notes')).toHaveValue('Two active generators · <text>')
+  await expect(button(page, 'Visible trace CSV')).toBeVisible()
   await page.getByLabel('Import preset').setInputFiles(path)
   await expect(page.getByRole('status')).toContainText('Opened preset')
 })

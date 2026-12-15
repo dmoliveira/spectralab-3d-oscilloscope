@@ -35,7 +35,7 @@ it('stops Single inside an audio buffer and publishes the identical cutoff to In
     expect(monitor.slice(count).every((v) => v === 0)).toBe(true)
     vi.advanceTimersByTime(500)
     send({ kind: 'capture' })
-    const { capture } = posted.mock.calls.at(-1)?.[0]
+    const { capture } = posted.mock.calls[posted.mock.calls.length - 1][0]
     expect(capture.start + capture.count).toBe(stopped.index)
     expect(capture.data.result).toEqual(expected.subarray(capture.start))
   } finally {

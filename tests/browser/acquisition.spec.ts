@@ -1,0 +1,166 @@
+import { expect, test, type Page } from '@playwright/test'
+import { initial, type Patch } from '../../src/state'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
+const status = (page: Page) => page.locator('aside').getByText(/^Epoch /)
+const preset = (p: Patch) => `./#p=${encodeURIComponent(JSON.stringify(p))}`
+
+async function enter(page: Page, name: string, value: string) {
+  await field(page, name).fill(value)
+  await field(page, name).press('Enter')
+}
+async function scopeControls(page: Page) {
+  await button(page, 'Controls').click()
+  await page.locator('aside').getByRole('button', { name: 'Scope', exact: true }).click()
+}
+async function file(page: Page, name: string) {
+  const download = page.waitForEvent('download')
+  await button(page, name).click()
+  const bytes: Buffer[] = []
+  for await (const chunk of await (await download).createReadStream()) bytes.push(chunk)
+  return Buffer.concat(bytes)
+}
+async function position(page: Page) {
+  const text = await status(page).innerText()
+  return {
+    index: Number(text.match(/Sample ([\d,]+)/)?.[1].replaceAll(',', '')),
+    trigger: Number(text.match(/at sample ([\d.]+)/)?.[1]),
+  }
+}
+
+test('Inspect and the meter agree on solo B and mark a slow visible period', async ({ page }) => {
+  const p = initial()
+  p.mix = 'B'
+  p.b.enabled = true
+  p.b.hz = 2
+  p.trigger = 'b'
+  p.time = 0.1
+  await page.goto(preset(p))
+  await button(page, 'Pause').click()
+  await page.keyboard.press('v')
+  const check = async () => {
+    await button(page, 'Inspect').click()
+    await expect(page.locator('aside')).toContainText('B · 48 kHz · last 1 s')
+    await expect(page.locator('.meter')).toContainText('B · 48 kHz')
+    await expect(page.locator('.meter')).toContainText('0.283 u')
+    await expect(page.locator('.metrics')).toContainText('RMS0.28284')
+    await expect(page.locator('.metrics')).toContainText('Crossings (Hz)2')
+  }
+  await check()
+  await button(page, 'Controls').click()
+  await enter(page, 'A Frequency exact', '2')
+  await check()
+  await button(page, 'Controls').click()
+  await button(page, 'B').click()
+  await enter(page, 'B Frequency exact', '1')
+  await page.locator('aside').getByRole('button', { name: 'Scope', exact: true }).click()
+  await field(page, 'Time / div').selectOption('1')
+  await button(page, 'Inspect').click()
+  await expect(page.locator('.metrics')).toContainText('Crossings (Hz)1')
+  await expect(page.locator('.meter')).toContainText('10 s')
+  await button(page, 'Mark one period').click()
+  await expect(page.locator('aside')).toContainText('Δt 1 s · 1/Δt 1 Hz · Δy 0 u (interpolated)')
+})
+
+test('Normal holds the previous edge through a gain change and Single waits for a new crossing', async ({
+  page,
+}) => {
+  const p = initial()
+  p.mode = 'Normal'
+  p.a.hz = 100
+  await page.goto(preset(p))
+  await button(page, 'Inspect').click()
+  await expect(status(page)).toContainText('Triggered')
+  await scopeControls(page)
+  await enter(page, 'Holdoff (s)', '100ms')
+  await expect(field(page, 'Holdoff (s)')).toHaveValue('0.1')
+  await enter(page, 'Trigger level exact', '2')
+  await button(page, 'Inspect').click()
+  await expect(status(page)).toContainText('Waiting · held trace')
+  const held = await position(page)
+  await scopeControls(page)
+  await field(page, 'Units / div').selectOption('0.5')
+  await button(page, 'Pause').click()
+  await button(page, 'Inspect').click()
+  await expect(status(page)).toContainText('Waiting · held trace')
+  expect((await position(page)).trigger).toBe(held.trigger)
+  await scopeControls(page)
+  await field(page, 'Mode').selectOption('Single')
+  await enter(page, 'Trigger level exact', '0')
+  await button(page, 'Inspect').click()
+  await expect(status(page)).toContainText('Waiting · held trace')
+  const armed = await position(page)
+  await page.locator('.transport .run').click()
+  await expect(status(page)).toContainText('Triggered')
+  await expect(page.locator('.transport .run')).toHaveAccessibleName('Run')
+  const stopped = await position(page)
+  expect(stopped.trigger).toBe(Math.ceil(armed.index / 480) * 480)
+  expect(stopped.index - stopped.trigger).toBeGreaterThanOrEqual(182)
+  expect(stopped.index - stopped.trigger).toBeLessThanOrEqual(183)
+  await button(page, 'Capture').click()
+  const meta = JSON.parse((await file(page, 'Metadata')).toString())
+  expect(meta.firstSample + meta.count).toBe(stopped.index)
+  expect(meta.visibleTrace.trigger.sample).toBeCloseTo(stopped.trigger, 5)
+  await button(page, 'Controls').click()
+  await button(page, 'A').click()
+  await enter(page, 'A Frequency exact', '87')
+  await button(page, 'Inspect').click()
+  await expect(status(page)).toContainText('Waiting · untriggered preview')
+})
+
+test('period marks, trace CSV and raw analysis downloads refer to the same frozen experiment', async ({
+  page,
+}) => {
+  const p = initial()
+  p.a.hz = 5530.62
+  p.a.peak = 0.72
+  p.time = 0.0001
+  await page.goto(preset(p))
+  await button(page, 'Inspect').click()
+  await button(page, 'Mark one period').click()
+  await expect(page.locator('.transport .run')).toHaveAccessibleName('Run')
+  const panel = page.locator('aside')
+  await expect(panel).toContainText(/Δt 18\d\.\d+ µs · 1\/Δt 5\.\d+ kHz · Δy 0 u \(interpolated\)/)
+  await expect(panel).toContainText('Nearest samples:')
+  const cursor = field(page, 'Cursor 1 (s)')
+  await expect(cursor).toHaveValue(/^\d+(\.\d{1,3})? µs$/)
+  await cursor.focus()
+  await cursor.blur()
+  await expect(panel).toContainText('Δy 0 u (interpolated)')
+  await page.getByText('Sample magnifier', { exact: true }).click()
+  const sample = panel.getByText(/^Sample \d+ ·/)
+  await expect(sample).toBeVisible()
+  const point = (await sample.innerText()).match(/^Sample (\d+) · ([-\d.]+) u/)
+  const stopped = await position(page)
+  await button(page, 'Capture').click()
+  const meta = JSON.parse((await file(page, 'Metadata')).toString())
+  const trace = (await file(page, 'Visible trace CSV'))
+    .toString()
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((row) => row.split(',').map(Number))
+  const t = meta.visibleTrace
+  expect(trace).toHaveLength(50)
+  expect(trace[0][0]).toBe(t.firstSample)
+  expect(meta.displayRange[0]).toBeCloseTo(t.firstSample + t.offset, 6)
+  expect(t.trigger.sample).toBeCloseTo(stopped.trigger, 3)
+  const at = t.trigger.sample - trace[0][0]
+  const i = Math.floor(at)
+  expect(trace[i][4] + (at - i) * (trace[i + 1][4] - trace[i][4])).toBeCloseTo(0, 7)
+  expect(trace[Number(point?.[1]) - t.firstSample][4]).toBeCloseTo(Number(point?.[2]), 5)
+  expect(meta.measurementRange).toEqual([stopped.index - 4800, stopped.index])
+  expect(meta.fftRange).toEqual([stopped.index - 8192, stopped.index])
+  const rows = (await file(page, 'CSV')).toString().trim().split('\n').slice(1)
+  expect(rows).toHaveLength(8192)
+  const wav = await file(page, 'WAV')
+  expect(wav.readUInt32LE(24)).toBe(meta.sampleRate)
+  expect(wav.readUInt32LE(44)).toBe(rows.length)
+  expect(rows.every((row, j) => wav.readFloatLE(56 + j * 4) === Number(row.split(',')[4]))).toBe(true)
+  for (const screen of ['scope', 'spectrum']) {
+    const png = await file(page, `${screen} PNG`)
+    expect(png.toString('hex', 0, 8)).toBe('89504e470d0a1a0a')
+    expect(png.readUInt32BE(16)).toBe(screen === 'scope' ? 1072 : 600)
+  }
+})
