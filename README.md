@@ -76,7 +76,7 @@ Open [Customise](https://dmoliveira.github.io/spectralab-3d-oscilloscope/customi
 
 In [Stickers](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html), choose a face and tap a design to add it. Mix up to 24 copies of four classics and [nine illustrated designs](public/stickers.webp) across all six faces. Drag the bare case to orbit.
 
-**Click a sticker on the bench** to show its controls, even with Customise closed. Drag the artwork to move it or wrap it over an edge. Drag the **round arrow** to rotate or the **diagonal arrow** to resize. Click the **red bin** to remove that copy or the **green check** to finish. You can also scroll over the selected sticker to resize, or hold `Shift` and scroll to rotate. For precise placement, open **Position** in Customise.
+**Stickers are editable only while Customise is open** (`T`). Click a sticker on the bench to show its controls. Drag the artwork to move it or wrap it over an edge. Drag the **round arrow** to rotate or the **diagonal arrow** to resize. Click the **red bin** to remove that copy or the **green check** to finish. Scroll over the selected sticker to resize, or hold `Shift` and scroll to rotate. For precise placement, open **Position**. Close Customise to use the controls underneath.
 
 Click the power rocker or press `P` to watch the tubes warm up and fade. Switch back on during discharge to reverse the fade. Reduced motion and clean precision mode (`H`) skip the transition. Mechanical sounds (`Shift M`) and the signal monitor (`M`) start off and operate independently.
 
