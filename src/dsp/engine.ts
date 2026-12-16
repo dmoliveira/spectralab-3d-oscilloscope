@@ -21,6 +21,9 @@ function blep(u: number, dt: number) {
 export function terms(s: Source, fs: number) {
   return Math.min(s.terms, Math.max(0, Math.ceil((fs / (2 * s.hz) - 1) / 2)))
 }
+export function idealSampling(p: Pick<Patch, 'sampler' | 'ideal'>) {
+  return p.sampler !== 0 || p.ideal
+}
 export function sample(s: Source, c: Clock, fs: number, ideal: boolean) {
   const u = wrap(c.turns + s.phase / 360)
   let dt = s.hz / fs
@@ -101,9 +104,10 @@ export function engine(p: Patch, fs: number) {
 export type Engine = ReturnType<typeof engine>
 export function renderBlock(p: Patch, e: Engine, buf: Samples, count: number, start = 0) {
   const f = e.filter
+  const ideal = idealSampling(p)
   for (let i = start; i < start + count; i++) {
-    const a = sample(p.a, e.a, e.fs, p.ideal),
-      b = sample(p.b, e.b, e.fs, p.ideal)
+    const a = sample(p.a, e.a, e.fs, ideal),
+      b = sample(p.b, e.b, e.fs, ideal)
     buf.a[i] = a
     buf.b[i] = b
     let y = p.mix === 'A' ? a : p.mix === 'B' ? b : p.mix === 'A+B' ? a + b : p.mix === 'A−B' ? a - b : a * b

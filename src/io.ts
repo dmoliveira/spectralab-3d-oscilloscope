@@ -25,7 +25,10 @@ export function pinCapture(record: ReturnType<Scope['capture']>, screen: Screen,
   }
   return { ...tail, trace }
 }
-export type Capture = SampleRecord & { trace?: ReturnType<typeof pinCapture>['trace'] }
+export type Capture = SampleRecord & {
+  trace?: ReturnType<typeof pinCapture>['trace']
+  effectiveIdeal?: boolean
+}
 export type RecordEntry = {
   name: string
   notes: string
@@ -107,9 +110,12 @@ export function wav({ data, fs, count }: Capture) {
 export function metadata(c: Capture, fallback: Patch) {
   const t = c.trace
   const preset = t?.preset ?? fallback
+  // Older snapshots predate the teaching override and used the preset flag.
+  const effectiveIdeal = c.effectiveIdeal ?? preset.ideal
   return {
     engine: 'OS-8800/1',
     preset,
+    sampling: { configuredIdeal: preset.ideal, effectiveIdeal },
     sampleRate: c.fs,
     firstSample: c.start,
     count: c.count,

@@ -1,6 +1,6 @@
 import type { Patch } from '../state'
 import { measure, spectrum, Trigger } from './analysis'
-import { engine, Ring, type Samples } from './engine'
+import { engine, idealSampling, Ring, type Samples } from './engine'
 
 export type Trace = {
   data: Samples
@@ -124,6 +124,7 @@ export class Scope {
       data: this.ring.capture(end, count),
       start: end - count,
       fs: this.fs,
+      effectiveIdeal: idealSampling(this.p),
       count,
       measurementRange: [end - this.measurementSize, end],
       fftRange: [end - this.fftSize, end],
