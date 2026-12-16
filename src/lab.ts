@@ -115,10 +115,10 @@ export class Lab {
   get capturing() {
     return !!this.pendingCapture
   }
-  get captured() {
-    // Only the pinned screen shares the capture's arrays. A restart can
-    // repeat the same settings and indices with a different record.
-    return !this.run && !!this.capture?.trace && this.capture.trace.data === this.current?.data
+  get tracePin(): View['tracePin'] {
+    // A restart can repeat the same settings and indices with new arrays.
+    if (this.run || this.capturing || !this.pinned || this.pinned.data !== this.current?.data) return undefined
+    return this.capture?.trace?.data === this.pinned.data ? 'capture' : 'period'
   }
   speed = 0
   angle = 0
@@ -157,7 +157,7 @@ export class Lab {
       power: this.power,
       charge: this.charge,
       run: this.run,
-      captured: this.captured,
+      tracePin: this.tracePin,
       volume: this.volume,
       muted: this.muted,
       learning,
@@ -811,9 +811,15 @@ export class Lab {
   }
   step() {
     if (!this.power) return
+    const pin = this.tracePin
     this.pinned = undefined
-    this.running(false)
+    // The worker pauses and advances atomically. Sending a separate Pause
+    // would publish an unpinned sweep before the one-sample advance.
+    this.run = false
+    this.gain()
     this.worker.postMessage({ kind: 'step' })
+    if (pin === 'period') this.notice('Marked trace released. Step shows the latest available sweep.')
+    if (pin === 'capture') this.notice('Captured trace released. The original samples are in Notebook.')
   }
   gain() {
     this.monitor.level(this.run && !this.muted && !this.p.sampler ? this.volume : 0)

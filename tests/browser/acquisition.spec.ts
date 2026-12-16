@@ -24,10 +24,48 @@ async function file(page: Page, name: string) {
 async function position(page: Page) {
   const text = await status(page).innerText()
   return {
+    epoch: Number(text.match(/^Epoch (\d+)/)?.[1]),
     index: Number(text.match(/Sample ([\d,]+)/)?.[1].replaceAll(',', '')),
     trigger: Number(text.match(/at sample ([\d,.]+)/)?.[1].replaceAll(',', '')),
   }
 }
+
+test('Step releases a marked sweep without skipping samples or moving the time cursors', async ({ page }) => {
+  await page.goto('./analysis.html')
+  await field(page, 'Try a spectrum example').selectOption({ label: 'Sample 750 Hz at 1 kHz' })
+  await expect(page.locator('.workspace-readings')).toContainText('#250 · 250 Hz')
+  await button(page, 'Inspect').click()
+  const panel = page.locator('aside')
+  const mark = button(page, 'Mark one period')
+  let last = 1000
+  for (const pinned of [false, true]) {
+    if (pinned) await panel.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect.poll(async () => (await position(page)).index).toBeGreaterThan(last)
+    if (!pinned) await panel.getByRole('button', { name: 'Pause', exact: true }).click()
+    await mark.click()
+    await expect(panel).toContainText('Δt 4 ms · 1/Δt 250 Hz')
+    await expect(status(page)).toContainText(pinned ? 'Marked trace' : 'Paused preview')
+    if (pinned) await expect(panel).toContainText('The trigger can jump to a newer crossing')
+    const start = await position(page)
+    for (let i = 1; i <= 6; i++) {
+      await button(page, 'Step one sample').click()
+      await expect.poll(async () => (await position(page)).index).toBe(start.index + i)
+      const { index, trigger, epoch } = await position(page)
+      expect(epoch).toBe(start.epoch)
+      // The 20-sample sweep needs post-trigger data. Rising edges are four samples apart.
+      expect(index - trigger).toBeGreaterThanOrEqual(17)
+      expect(index - trigger).toBeLessThanOrEqual(20)
+      expect((trigger - start.trigger) % 4).toBe(0)
+      if (i === 1 && !pinned) expect(trigger - start.trigger).toBeLessThanOrEqual(4)
+      if (i === 1 && pinned) await expect(page.getByRole('status')).toContainText('Marked trace released')
+      await expect(status(page)).toContainText('Paused preview')
+      await expect(field(page, 'Cursor 1 (s)')).toHaveValue('1 ms')
+      await expect(field(page, 'Cursor 2 (s)')).toHaveValue('5 ms')
+      await expect(panel).toContainText('Δt 4 ms · 1/Δt 250 Hz')
+      last = index
+    }
+  }
+})
 
 test('Lab 06 measures slow beats after restart and keeps captures separate from paused edits', async ({
   page,
@@ -55,6 +93,7 @@ test('Lab 06 measures slow beats after restart and keeps captures separate from 
   await button(page, 'Pause').click()
   await button(page, 'Capture').click()
   await expect(note).toContainText('Captured trace · A+B')
+  await expect(page.locator('aside')).toContainText('Autosave skips samples')
   const original = await file(page, 'Metadata')
   expect(JSON.parse(original.toString())).toMatchObject({
     count: 144000,
@@ -82,8 +121,18 @@ test('Lab 06 measures slow beats after restart and keeps captures separate from 
   await button(page, 'Capture & pause').click()
   await expect(note).toContainText('Captured trace')
   expect(JSON.parse((await file(page, 'Metadata')).toString()).preset.b.hz).toBe(445)
+  await button(page, 'Step').click()
+  await expect(page.getByRole('status')).toContainText('Captured trace released')
+  await expect(note).toContainText('Paused preview · A+B')
+  await expect(button(page, 'Metadata')).toBeVisible()
   await button(page, 'Run').click()
   await expect(note).toContainText('Live signal · A+B')
+  await button(page, 'Guided labs').click()
+  await page.locator('.lab-item').filter({ hasText: 'Aliasing' }).click()
+  await expect(page.locator('aside')).toContainText('1,000 samples')
+  await button(page, 'Notebook').click()
+  await expect(saved).toBeVisible()
+  await expect(button(page, 'Metadata')).toHaveCount(0)
   await page.reload()
   await expect(reading).toContainText('Peak spacing: 0.2 s (measured)')
   await button(page, 'Notebook').click()
@@ -105,7 +154,10 @@ for (const locale of ['en-AU', 'pt-BR']) {
       await expect(panel).toContainText('144,000 contiguous samples · 48,000 Hz')
       await expect(panel).toContainText('144,002 points')
       await button(page, 'Leave lab').click()
+      await expect(panel).toContainText('144,000 contiguous samples')
       await field(page, 'Try a spectrum example').selectOption({ label: 'Sample 750 Hz at 1 kHz' })
+      await expect(page.locator('.workspace-readings')).toContainText('#250 · 250 Hz')
+      await expect(panel).toContainText('144,000 contiguous samples · 48,000 Hz')
       await button(page, 'Inspect').click()
       await expect(status(page)).toContainText('Sample 1,000 · Paused preview')
       await expect(panel).toContainText('1,000 samples')

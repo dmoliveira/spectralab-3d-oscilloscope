@@ -1,4 +1,4 @@
-import { clamp, gains, hz, round, sizes, spans, timeSteps, type Patch, type Source } from './state'
+import { clamp, gains, hz, round, sizes, spans, time, timeSteps, type Patch, type Source } from './state'
 import type { Reading } from './lessons'
 
 type Frame = Pick<Reading, 'fft' | 'stats' | 'fs' | 'locked'>
@@ -57,6 +57,16 @@ export function zoomBand(p: Patch, r: Frame, factor: number, shift = 0) {
   return { lower: round(lower), span: round(lower + width) }
 }
 
+export function spectrumWarning(p: Patch, r: Frame) {
+  if (p.mix === 'A×B') return
+  const tone = sources(p).find(
+    (s) => active(s) && s.shape !== 'White noise' && s.shape !== 'Chirp' && s.hz < r.fft.df,
+  )
+  if (!tone) return
+  const record = `${time(r.fft.n / r.fs)} ${p.sampler ? 'DFT' : 'FFT'}`
+  return `${tone.hz} Hz is below the ${round(r.fft.df, 6)} Hz bin spacing. The ${record} covers less than one cycle, so the strongest bin cannot reliably estimate this tone.`
+}
+
 // Interpolate only an isolated stationary tone. A parabola through the
 // log-magnitudes estimates frequency; it never replaces an acquired bin.
 export function estimate(p: Patch, r: Frame) {
@@ -65,6 +75,7 @@ export function estimate(p: Patch, r: Frame) {
   if (
     input.length !== 1 ||
     !['Sine', 'Cosine'].includes(input[0].shape) ||
+    input[0].hz < df ||
     p.mix === 'A×B' ||
     r.stats.ac < 1e-6 ||
     k < 2 ||
@@ -147,6 +158,8 @@ export function advisories(p: Patch, r: Frame) {
         : 'No trigger crossing. Check the source and level, or use Auto Set.',
     )
   if (p.time * 10 * fs < 8) notes.push('Fewer than eight samples on screen. Increase Time / div.')
+  const warning = spectrumWarning(p, r)
+  if (warning) notes.push(warning)
   if (s.hi - p.pan > 4 * p.gain || p.pan - s.lo > 4 * p.gain)
     notes.push('Trace clipped by the scale. Raise Units / div or use Auto Set.')
   if (

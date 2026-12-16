@@ -751,7 +751,7 @@ function CursorTools() {
       </button>
       <small>
         {period
-          ? 'Pauses on matching rising crossings one cycle apart.'
+          ? 'Pins the displayed sweep when running and marks matching rising crossings one cycle apart.'
           : r.stats.period
             ? 'Need two matching crossings on screen. Try increasing Time / div.'
             : 'No stable period detected. Drag or type the cursors to measure an interval.'}
@@ -853,6 +853,12 @@ export function Inspect() {
           </>
         )}
       </small>
+      {m.tracePin && (
+        <small class="hint">
+          Step advances the sample index by one and releases this pinned sweep. The trigger can jump to a newer
+          crossing. Cursor times stay fixed.
+        </small>
+      )}
       <h3>
         {pathName(m.p)} · {hz(r.fs)} · last {time(s.seconds)}
       </h3>
@@ -890,12 +896,16 @@ export function Inspect() {
       ) : (
         <small>
           {!s.hz
-            ? 'A rate needs two rising crossings of the mean. Try increasing Time / div.'
+            ? 'A rate needs two rising crossings of the mean.'
             : s.intervals < 3
-              ? 'Too few crossings to confirm a period. Increase Time / div to check more intervals.'
+              ? 'Too few crossings to confirm a period.'
               : s.stepped
                 ? 'Step edges lie between samples. No single period fits both the rising and falling edges.'
                 : 'The samples do not confirm a repeating waveform. The rate counts rising crossings only.'}
+          {s.intervals < 3 &&
+            (m.p.time === timeSteps.at(-1)
+              ? ' The scope is already showing its longest interval.'
+              : ' Try increasing Time / div.')}
         </small>
       )}
       <small>

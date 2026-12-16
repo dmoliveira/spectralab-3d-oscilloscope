@@ -151,6 +151,20 @@ In Chromium, Firefox and WebKit, fresh-profile progress stayed at 1/11 through t
 
 The en-AU and pt-BR runs agreed on 999, 1,000, 144,000 analysis samples and 144,002 visible points, including the two edge samples. The 250 Hz alias gave a 4 ms cursor gap and two steps advanced the index from 1,000 to 1,002. After a paused edit from 440 to 445 Hz, the original WAV and metadata were byte-identical both in Notebook and on restoring the named snapshot after a new capture and reload. An offline 360 px touch check restored the autosaved demonstration, measured 441 Hz, labelled the 440.1 Hz prediction and accepted 438 Hz.
 
+## Stepping through a marked trace · v1.0.5 · 16 December 2026
+
+The v1.0.4 review saw the acquisition index advance from 12,143 to 12,144 while the trigger moved from 11,882 to 12,126. The [deterministic replay](../tests/unit/trigger.test.ts) reproduces both numbers: display the sweep at index 11,900, let the worker acquire 243 more samples before it pauses, then step. The stopped worker already has the later trigger. Releasing the marked sweep exposes that trigger, 61 periods later. The visible result samples agree and the cursor gap stays at 4 ms through six steps.
+
+In a separate Chromium run with the 750 Hz example at 1 kHz, Pause followed by marking gave index 1,922 and trigger 1,902. The first step gave 1,923 and 1,906. Marking during acquisition gave 2,307 and 2,222; Step gave 2,308 and 2,290. Both runs stayed in the same epoch, advanced one sample per step and kept the cursors at 1 and 5 ms.
+
+Notebook retained a 48 kHz capture after closing and reopening the panel, choosing Leave lab and switching to the 1 kHz Analysis example. Starting a different lab and restarting the current lab each cleared the temporary copy. The named snapshot restored both CSVs, the WAV, metadata and preset JSON byte for byte after Restart.
+
+For the 440 + 442 Hz solution, an independent NumPy check compared all three columns against analytic sines in both the 144,000-row analysis CSV and the 144,002-row trace CSV. Maximum absolute error was below 3 × 10⁻⁸ u. Only 440 and 442 Hz exceeded 10⁻⁶ u in the three-second transform, each at 0.4 u peak. Sample indices, timestamps, trigger interpolation, measurement and FFT ranges agreed with the JSON. Every float in the mono 48 kHz WAV matched the result column. Both decoded PNGs matched the display pixels (1,072 × 536 and 600 × 536).
+
+The ten Lab 06 review cases passed, including the 100 s prediction at 440.01 Hz and the single interior peak at 440.5 Hz. With B phase at 270° the latter record contains two interior peaks and measures 2 s. At 0.1 Hz, the 8,192-sample transform at 48 kHz covers just 170.667 ms, even when the scope spans a full ten-second cycle. The 5.859375 Hz bin readout stays visible with an explanation of the resolution limit.
+
+On a fresh profile, the 442 Hz demonstration and its snapshot left progress at 1/11. Independent work at 438 or 442 Hz raised it to 2/11 just once. A separate 320 px Chromium run completed all eleven lessons, retained 11/11 after reload and showed 0/11 after resetting and reloading. At 360 px with touch emulation, Lab 10 explained the 700 Hz prediction only after submission and logged the corrected 300 Hz prediction in Notebook.
+
 ## Boundaries
 
 The 3D instrument is procedural. The displays use Canvas textures; the helix and harmonic stack are adjustable projections, and the history views show display slices. Signal edits restart a deterministic acquisition epoch, with a one-buffer listening crossfade for live replacements. WAV is float32 only. Saved captures retain raw samples for export, while reopening a patch starts a new run. The worklet consumes Worker-generated samples rather than taking over synthesis. A stalled Worker can interrupt audio.

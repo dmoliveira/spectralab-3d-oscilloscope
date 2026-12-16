@@ -41,6 +41,20 @@ describe('Lab 06 · three-second envelope check', () => {
     }
   })
 
+  it('keeps a 100 s prediction separate and measures a 2 s gap only when both peaks fit', () => {
+    const p = preset(beats)
+    p.b.hz = 440.01
+    const r = { ...new Scope(p, fs).frame(), extra: evidence(p, fs, beats), revision: 1, epoch: 1 }
+    expect(observation(beats, r)).toContain('Predicted spacing: 100 s · 0.01 Hz')
+    expect(r.extra.spacing).toBe(0)
+    p.b.hz = 440.5
+    expect(evidence(p, fs, beats)).toMatchObject({ predictedBeatHz: 0.5, spacing: 0, peakCount: 1 })
+    p.b.phase = 270
+    const shifted = evidence(p, fs, beats)
+    expect(shifted.peakCount).toBe(2)
+    expect(shifted.spacing).toBeCloseTo(2, 4)
+  })
+
   it('accepts two interior peaks, excludes cut-off edges and rejects one peak or a steady tone', () => {
     const p = preset(beats)
     p.b.hz = 441

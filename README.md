@@ -36,7 +36,7 @@ SpectraLab runs a **dual-channel oscilloscope**, **FFT spectrum analyser** and *
 1. Open [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.html) or press `W` at the bench. If a guided experiment resumed, choose **Leave lab** to keep its signal and explore freely.
 2. Choose **Try a signal… → Hidden peak**. The generator is at 1,132.18 Hz, but the spectrum is locked at 1 kHz. Choose **Show peak**, then expand the amber display. Compare the generator, measured bin 193 at 1,130.859375 Hz and interpolated estimate.
 3. Compare **Between bins** with **On a bin**. Both have unit peak. Why does only the 750 Hz tone read 0 dB? Open **FFT → Why does the bin differ?**
-4. Predict what happens if you **Sample 750 Hz at 1 kHz**. Look for the 250 Hz alias. **Capture** freezes the samples; **Share** creates a muted, reproducible preset.
+4. Predict what happens if you **Sample 750 Hz at 1 kHz**. Open **Inspect → Mark one period** and look for a 4 ms gap (250 Hz). **Step one sample** releases the marked sweep. The trigger can move to a newer crossing while the cursor times stay fixed.
 
 ## 📚 Learn by measuring
 
@@ -65,7 +65,7 @@ Each link opens the instrument with a reproducible starting patch. Predict, adju
 - **Fit and measure.** Use **Auto Set** (`U`) to fit the scales, trigger and spectrum. **Inspect** (`I`) measures ten divisions of time (at least 100 ms). It counts rising crossings separately from complete repetitions of the waveform. Compare interpolated Δy with the nearest raw samples. For sharp steps or sparse samples, compare the actual cursor reading `1/Δt` with the multi-cycle estimate `N/Δt`.
 - **Analyse.** Select 256–65,536 samples, four windows, log or linear frequency, dB, peak or power density. Drag a frequency band to zoom. Auto follows prominent peaks; Locked keeps the range through Auto Set. For aliasing experiments, the **Teaching sampler** takes ideal samples at 1 or 2 kHz. Switch it off to restore your usual sampling preference.
 - **Visualise.** Open [ƒ(x) Visual maths](https://dmoliveira.github.io/spectralab-3d-oscilloscope/maths.html) (`X`) for ten equation presets and live formulae. Step the illustration by 15° without changing pitch. **Restore experiment** returns to your original settings; **Reset to defaults** loads the starting lab or instrument.
-- **Save and share.** Capture a frame and choose **Visible trace CSV** for the exact sweep or **CSV** for the trailing analysis record. Metadata describes both. Notebook also saves named snapshots, notes, float WAV, PNG, Markdown and JSON. Shared URLs carry settings only.
+- **Save and share.** Capture a frame and choose **Visible trace CSV** for the exact sweep or **CSV** for the trailing analysis record. Metadata describes both. Save a named snapshot before switching labs or reloading. Autosave skips samples. Notebook also exports float WAV, PNG, Markdown and JSON. Shared URLs carry settings only.
 - **Use the keyboard.** Press `?` or `Ctrl/⌘ K` to find and run a command. `0`–`6` recall camera views, `A` and `B` jump to channel controls, `Space` pauses, `.` steps one sample and `K` captures. See the [shortcut guide](https://dmoliveira.github.io/spectralab-3d-oscilloscope/guide.html#shortcuts). A Canvas 2D view works without WebGL.
 
 [![SpectraLab's rotatable OS-8800 and the mathematical helix view](docs/images/helix.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/)

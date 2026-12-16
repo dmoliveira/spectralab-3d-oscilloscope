@@ -28,6 +28,9 @@
 - **“Two zero crossings make one period.”** Check the direction, then the whole pattern. Mix a 1 kHz sine at 0.4 peak with a 500 Hz sine at 0.08 peak, both at 0°. Why does Inspect skip a rising crossing and mark 2 ms? Compare with white noise, where there is no stable cycle.
 - **“The square wave reads 4,000 Hz instead of 4,100 Hz.”** Try Ideal sampled at 48 kHz and 100 µs/div. Count the sample gaps between consecutive rising edges. Why do you get 11 or 12? Compare the cursor reciprocal with the estimate fitted across many edges.
 - **“My 20 kHz sine reads 19.48 kHz.”** At 48 kHz and 1 ms/div, use **Mark one period**. Compare `1/Δt` with the multi-cycle `N/Δt`. Ask how 2.4 samples per cycle affects the interpolated crossings. Repeat at 750 Hz, with 64 samples per cycle.
+- **“Did Step skip samples?”** Choose **Sample 750 Hz at 1 kHz**. Pause, mark a period and step six times. Repeat by marking while running. Compare the acquisition index, the trigger position and the 4 ms gap. Which one always advances by one?
+- **“Why did my 700 Hz prediction miss?”** In Lab 10, draw a line at half the sample rate. Count 200 Hz up from that line to the source and 200 Hz down to the measured alias. Double the sample rate. Which side of the new line is 700 Hz on?
+- **“How can 0.1 Hz peak at 5.859375 Hz?”** Compare a ten-second cycle with the 0.171 seconds covered by 8,192 samples at 48 kHz. Change the timebase to 1 s/div. Which display now covers a full cycle?
 - **“The reading says 439.45, so the source drifted.”** Ask for the observation duration and bin width. Use a tone that lands on a bin, then change only FFT length.
 - **“A 2 Hz pulse means a 2 Hz spectral peak.”** Ask for a direct projection at 2 Hz. Repeat with multiplication. [Worked measurement](experiments.md#2-beat-rate-or-a-new-spectral-line).
 - **“Every bigger trace is a louder signal.”** Change Units / div and compare before/after CSV values or RMS. Identify which control is a viewing scale.

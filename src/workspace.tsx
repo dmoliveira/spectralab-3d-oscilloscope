@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Maximize2, Minus, Plus } from 'lucide-preact'
 import { lab as m, layouts, type Screen } from './lab'
 import { axes, compatibleSum, matchesSum, pathName, signalLabel } from './axes'
-import { advisories, estimate, fold, hiddenPeak, spectrumBand } from './ranges'
+import { advisories, estimate, fold, hiddenPeak, spectrumBand, spectrumWarning } from './ranges'
 import { bandModes, hz, initial, round, time, type Patch } from './state'
 import { db } from './dsp/analysis'
 import { cursorReadings, cursorTime, cursorWarning } from './cursors'
@@ -293,6 +293,7 @@ export function Readings() {
   const info = axes(m.view, r, m.displays.elapsed / r.fs)
   const { dt, reciprocal } = cursorReadings(m.marks, r)
   const warning = m.view.markMode === 'time' && cursorWarning(dt, r)
+  const binWarning = spectrumWarning(p, r)
   const band = spectrumBand(p, r)
   return (
     <div class="workspace-readings" style={{ visibility: m.power ? 'visible' : 'hidden' }}>
@@ -347,6 +348,7 @@ export function Readings() {
             <>
               <Generators />
               <BinSummary />
+              {binWarning && <small class="hint">{binWarning}</small>}
             </>
           )}
           {m.bin !== undefined && (

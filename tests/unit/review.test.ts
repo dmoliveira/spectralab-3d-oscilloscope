@@ -13,6 +13,7 @@ import {
   frequencyAt,
   hiddenPeak,
   spectrumBand,
+  spectrumWarning,
   zoomBand,
 } from '../../src/ranges'
 import { quantity } from '../../src/entry'
@@ -151,6 +152,24 @@ describe('independent NumPy/SciPy review fixtures', () => {
 })
 
 describe('measurement controls', () => {
+  it('uses the transform length, not the view span, to explain tones below one bin', () => {
+    const p = sine(0.1)
+    const r = frame(p)
+    expect(r.fft.peak).toBe(1)
+    expect(estimate(p, r)).toBeUndefined()
+    expect(spectrumWarning(p, r)).toContain('0.1 Hz is below the 5.859375 Hz bin spacing')
+    p.a.hz = r.fft.df
+    expect(spectrumWarning(p, frame(p))).toBeUndefined()
+    p.a.hz = 4
+    p.time = 0.3
+    expect(spectrumWarning(p, frame(p))).toContain('less than one cycle')
+    p.size = 16384
+    expect(spectrumWarning(p, frame(p))).toBeUndefined()
+    p.a.hz = 0.1
+    p.a.shape = 'White noise'
+    expect(spectrumWarning(p, frame(p))).toBeUndefined()
+  })
+
   it('respects locks and repairs an off-screen tone without editing the source', () => {
     const p = sine(1132.18)
     p.a.peak = 0.72

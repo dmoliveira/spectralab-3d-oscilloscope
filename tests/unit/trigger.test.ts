@@ -1,9 +1,38 @@
 import { expect, it } from 'vitest'
 import { Trigger } from '../../src/dsp/analysis'
 import { Scope } from '../../src/dsp/scope'
+import { cursorReadings, periodMarks } from '../../src/cursors'
 import { initial } from '../../src/state'
 
 const fs = 48000
+
+it('reproduces the 244-sample trigger change with one acquired sample and the same 4 ms gap', () => {
+  const p = initial()
+  p.a.hz = 750
+  p.a.peak = 1
+  p.time = 0.002
+  p.sampler = 1000
+  const scope = new Scope(p, p.sampler)
+  scope.advance(10900)
+  const displayed = scope.frame()
+  const marks = periodMarks(displayed, 0.02)
+  if (!marks) throw Error('No period on screen')
+  expect(displayed.trigger?.sample).toBe(11882)
+  // Acquisition continues between the displayed frame and processing Pause.
+  scope.advance(243)
+  const stopped = scope.frame()
+  expect(stopped.index).toBe(12143)
+  expect(stopped.trigger?.sample).toBe(12126)
+  for (const [i, trigger] of [12126, 12126, 12126, 12130, 12130, 12130].entries()) {
+    expect(scope.advance(1)).toBe(1)
+    const next = scope.frame()
+    expect(next.index).toBe(12144 + i)
+    expect(next.trigger?.sample).toBe(trigger)
+    expect(next.data.result).toEqual(displayed.data.result)
+    expect(cursorReadings(marks, next).dt).toBeCloseTo(0.004, 9)
+  }
+})
+
 function setup() {
   const p = initial()
   p.a.hz = 100

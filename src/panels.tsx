@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-preact'
 import { lab as m, type Panel } from './lab'
-import { cancellationFeedback, labs, observation } from './lessons'
+import { aliasFeedback, cancellationFeedback, labs, observation } from './lessons'
 import { Controls, Dial, Inspect, Marks, Maths, NumberBox, TermControl } from './controls'
 import { csv, download, exportData } from './io'
 import { sampleNumber, share } from './state'
@@ -54,6 +54,7 @@ function Experiment() {
   const l = m.lab
   if (!l) return <Labs />
   const r = m.current
+  const feedback = m.id === 9 && m.verified && r && aliasFeedback(m.p, r, m.marks[0])
   return (
     <>
       <div class="spread">
@@ -100,9 +101,20 @@ function Experiment() {
         <NumberBox name="Notch (Hz)" unit="Hz" n={m.p.cut} min={1} set={(cut) => m.change({ ...m.p, cut })} />
       ) : l.control === 'alias' ? (
         <>
-          <NumberBox name="Prediction (Hz)" unit="Hz" n={m.marks[0]} step={1} set={(n) => m.setMark(0, n)} />
+          <NumberBox
+            name="Prediction (Hz)"
+            unit="Hz"
+            n={m.marks[0]}
+            step={1}
+            show={() => m.prediction}
+            set={(n) => {
+              m.prediction = String(n)
+              m.setMark(0, n)
+            }}
+          />
           <button
             onClick={() => {
+              if (!m.prediction) return m.notice('Enter a frequency prediction first.')
               m.verified = true
               m.evaluate()
               m.refresh()
@@ -110,7 +122,12 @@ function Experiment() {
           >
             Check direct DFT
           </button>
-          {m.verified && r && <p>Measured peak: {r.fft.peak * r.fft.df} Hz</p>}
+          {m.verified && r && (
+            <div class="stack" aria-live="polite">
+              <p>Measured peak: {r.fft.peak * r.fft.df} Hz</p>
+              {feedback && <p class="hint">{feedback}</p>}
+            </div>
+          )}
         </>
       ) : (
         <Dial id={l.control} />
@@ -273,11 +290,12 @@ function Notebook() {
       </button>
       {cap && (
         <>
-          {!m.captured && (
-            <small class="hint">
-              Previous capture. The sample downloads below keep the original data and settings. Capture again to
-              use the current signal.
-            </small>
+          <small class="hint">
+            Autosave skips samples. Save a snapshot or download this temporary capture before you switch or
+            restart labs, open a preset or snapshot, capture again or reload.
+          </small>
+          {m.tracePin !== 'capture' && (
+            <small class="hint">Previous capture. Sample downloads use the original data and settings.</small>
           )}
           <small>
             Trailing analysis · {sampleNumber(cap.count)} contiguous samples · {sampleNumber(cap.fs)} Hz · index{' '}

@@ -13,7 +13,7 @@ export type View = {
   power: boolean
   charge: number
   run: boolean
-  captured: boolean
+  tracePin?: 'capture' | 'period'
   volume: number
   muted: boolean
   learning: boolean

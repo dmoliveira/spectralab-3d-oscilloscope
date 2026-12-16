@@ -4,6 +4,17 @@
 
 Dates refer to the original GitHub Pages deployments (UTC). Each tag points to the last published build of that version.
 
+## [v1.0.5](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.5) · Stepping through a marked trace
+
+In [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.html), choose **Sample 750 Hz at 1 kHz**. Open **Inspect**, mark one period and step. The sample index advances by one and the cursors stay 4 ms apart, even when the trigger moves to a newer crossing.
+
+- ✨ **Added:** [Lab 10](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=10) explains how a tone folds across the Nyquist limit after an incorrect prediction. The spectrum explains when a recording covers less than one cycle.
+- 🔄 **Changed:** **Marked trace** identifies the sweep pinned when you mark a running signal. Step announces when it releases a marked or captured sweep. Notebook explains when to save a snapshot to keep your samples.
+- 🗑️ **Removed:** The default zero in Lab 10’s prediction field. Enter your own prediction before checking the measured peak.
+- 🐛 **Fixed:** Stepping from a pinned trace now shows the one-sample advance without briefly showing an intermediate sweep.
+
+*16 December 2026 · [Compare with v1.0.4](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.4...v1.0.5)*
+
 ## [v1.0.4](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.4) · Measuring slow beats
 
 In [Lab 06](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6), set B to 441 Hz and look for peaks one second apart. Try 440.1 Hz to see why a three-second recording can’t confirm a ten-second gap.

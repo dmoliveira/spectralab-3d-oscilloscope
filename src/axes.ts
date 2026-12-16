@@ -5,8 +5,11 @@ import type { Reading } from './lessons'
 import { spectrumBand } from './ranges'
 
 export const pathName = (p: Patch) => (p.filter === 'Bypass' ? p.mix : `${p.filter}(${p.mix})`)
-export const signalLabel = (v: Pick<View, 'run' | 'captured'>) =>
-  v.run ? 'Live signal' : v.captured ? 'Captured trace' : 'Paused preview'
+export function signalLabel(v: Pick<View, 'run' | 'tracePin'>) {
+  if (v.run) return 'Live signal'
+  if (v.tracePin === 'period') return 'Marked trace'
+  return v.tracePin === 'capture' ? 'Captured trace' : 'Paused preview'
+}
 const degrees = (a: number) => `${round(((a % 360) + 360) % 360, 1)}°`
 export function phasors(p: Patch, angle: number) {
   const a = p.a.enabled ? p.a.peak : 0,

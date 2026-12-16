@@ -202,7 +202,7 @@ export function explain(id: Part, lab: Lab): Explanation {
         reading: time(1 / rate),
         summary: 'Moves forward by the smallest time step the instrument records.',
         detail:
-          'Think of advancing a film one frame at a time. Each step adds one new measurement. At the normal rate this takes about 21 millionths of a second.',
+          'Each step adds one sample, about 21 millionths of a second at the normal rate. It also releases a marked or captured sweep. The next trace may use a newer trigger.',
         tryIt:
           'Pause in Inspect and watch the sample number. Choose Step one sample twice. The number goes up by two even if the wave barely moves.',
         target: 'Inspect',
@@ -213,7 +213,7 @@ export function explain(id: Part, lab: Lab): Explanation {
         reading: 'K',
         summary: 'Pauses the instrument and copies the latest samples to the Notebook.',
         detail:
-          'A capture contains the numbers behind the drawing. You can use those numbers to recreate a graph or check a measurement in a spreadsheet.',
+          'A capture contains the numbers behind the drawing. Save a snapshot before switching labs or reloading. Autosave keeps settings and notes but skips samples.',
         tryIt:
           'With power on, press K. Give your capture a name and save a snapshot, or choose CSV to download the values.',
         target: 'Notebook',

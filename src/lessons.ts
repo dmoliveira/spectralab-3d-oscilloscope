@@ -295,6 +295,28 @@ export function cancellationFeedback(rms: number) {
   const residual = rms < 0.00001 ? rms.toPrecision(3) : rms.toFixed(5)
   return `You met the target with ${residual} RMS remaining. Can you find the angle that cancels the signal completely?`
 }
+// Only explain the original alias experiment. At 2 kHz the same tone is
+// below Nyquist, and an edited mix can have a different strongest bin.
+function aliasExperiment(p: Patch, r: Reading) {
+  return (
+    p.a.enabled &&
+    p.a.shape === 'Sine' &&
+    p.a.offset === 0 &&
+    p.a.hz === 700 &&
+    p.mix === 'A' &&
+    p.filter === 'Bypass' &&
+    p.sampler === 1000 &&
+    r.fft.n === 1000 &&
+    r.fft.peak === 300
+  )
+}
+const aliasTolerance = 1
+export function aliasFeedback(p: Patch, r: Reading, prediction: number) {
+  const measured = r.fft.peak * r.fft.df
+  if (!aliasExperiment(p, r) || Math.abs(prediction - measured) <= aliasTolerance) return
+  const limit = r.fs / 2
+  return `You predicted ${prediction} Hz. The ${p.a.hz} Hz tone is ${p.a.hz - limit} Hz above the ${limit} Hz Nyquist limit. It folds to ${measured} Hz, the same distance below the limit.`
+}
 export function check(id: number, p: Patch, r: Reading, marks: number[]) {
   const { a, b } = p,
     { stats: s, extra: e, fft: f } = r
@@ -372,15 +394,7 @@ export function check(id: number, p: Patch, r: Reading, marks: number[]) {
         e.error < 0.16
       )
     case 9:
-      return (
-        sine &&
-        a.hz === 700 &&
-        p.mix === 'A' &&
-        p.sampler === 1000 &&
-        f.n === 1000 &&
-        f.peak === 300 &&
-        near(marks[0], 300, 1)
-      )
+      return aliasExperiment(p, r) && near(marks[0], f.peak * f.df, aliasTolerance)
     case 10:
       return bothHum(p) && p.filter === 'Notch' && e.hum <= -30 && Math.abs(e.note) < 1
     default:
