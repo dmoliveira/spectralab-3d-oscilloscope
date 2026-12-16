@@ -13,7 +13,7 @@ In [Lab 06](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6), set
 - 🗑️ **Removed:** Automatic Lab 06 credit for viewing the demonstration. Tuning B to 438 or 442 Hz in your own attempt earns credit.
 - 🐛 **Fixed:** Lab 06 measures one-second gaps at 439 and 441 Hz and reports no beats at unison. Editing a paused signal keeps the original capture available for download.
 
-*16 December 2026 · [Compare with v1.0.3](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.3...v1.0.4)*
+*16 December 2026 · [Build `c638f88`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49717260066) · [Compare with v1.0.3](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.3...v1.0.4)*
 
 ## [v1.0.3](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.3) · Meet the maker
 
