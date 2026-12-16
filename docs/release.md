@@ -129,6 +129,26 @@ Additional local sweeps used 24 phases (15° steps). At 4,100 and 1,234 Hz, Squa
 
 At 1 and 2 kHz teaching rates, 240 square-wave records at 100, 410, 750, 1,234 and 4,100 Hz matched the sampled frequency or its alias within 0.39 Hz. Across 288 additional sine records at 100, 220, 410, 440, 700 and 750 Hz, fitting the short, sparse records reduced the worst error from 1.93 to under 0.20 Hz. The raw rate and actual cursor reciprocal remain independent of the fit.
 
+## Beat spacing and guided progress · v1.0.4 · 16 December 2026
+
+The v1.0.3 review targeted `50db84b`. Lab 06 previously required four interior peaks from a fixed three-second record. At 441 Hz and zero phase, only the 20 ms bins starting at 0.98 and 1.98 s qualified. Waiting could not add data. The [new check](../src/dsp/beats.ts) accepts a single gap when both peaks have neighbours and a clear dip between them.
+
+Accepted peak times in seconds at 48 kHz, A = 440 Hz at 0°, equal 0.4 peaks:
+
+| B phase | B = 441 Hz | B = 441.5 Hz |
+|---|---|---|
+| 0° | 1.000000, 2.000000 | 0.666678, 1.333322, 2.000000, 2.666678 |
+| 90° | 0.750000, 1.750000, 2.750000 | 0.500000, 1.166678, 1.833322, 2.500000 |
+| 180° | 0.500000, 1.500000, 2.500000 | 0.333322, 1.000000, 1.666678, 2.333322 |
+
+The [regression table](../tests/unit/beats.test.ts) was also swept through 24 B phases (15° steps) at 44.1, 48 and 96 kHz. All 576 combinations matched the expected outcome. Maximum measured gap error was under 6 µs for those cases. The reported gaps were 0.5 s at 438 and 442 Hz, 1 s at 439 and 441 Hz, 0.667 s at 441.5 Hz and 0.2 s at 445 Hz. Unison had no beats. At 440.1 Hz the 10 s prediction exceeded the measurement window.
+
+The local Chromium retest reproduced the review's RMS, peak-to-peak, FFT and cursor references. At 750 Hz and 48 kHz, the two square-wave transitions at sample instants give zero instead of ±1, yielding RMS `√(62/64) ≈ 0.98425`. The smoothed triangle vertices have magnitude `47/48`, yielding RMS 0.57680. Auto Set removed the scale warning at +0.5 DC while preserving RMS 0.86603. The isolated-tone estimates were 999.91 and 1,132.27 Hz. Show peak, zoom and pan returned to 0–2 kHz.
+
+Local verification covered 89 unit cases and 81 applicable Chromium, Firefox and WebKit cases (30 platform skips). Three parallel timeouts passed in isolation. After switching the multi-restart progress test to Canvas and awaiting the restarted reading before opening Notebook, both workflows passed in all three engines. In a fresh profile, progress stayed at 1/11 through the demonstration and its saved snapshot, reached 2/11 after an independent attempt and stayed there on a second solution. The frequency field accepted 0.1 and 20,000 Hz and retained 750 Hz after −5.
+
+The en-AU and pt-BR runs agreed on 999, 1,000, 144,000 analysis samples and 144,002 visible points, including the two edge samples. The 250 Hz alias gave a 4 ms cursor gap and two steps advanced the index from 1,000 to 1,002. After a paused edit from 440 to 445 Hz, the original WAV and metadata were byte-identical both in Notebook and on restoring the named snapshot after a new capture and reload. An offline 360 px touch check restored the autosaved demonstration, measured 441 Hz, labelled the 440.1 Hz prediction and accepted 438 Hz.
+
 ## Boundaries
 
 The 3D instrument is procedural. The displays use Canvas textures; the helix and harmonic stack are adjustable projections, and the history views show display slices. Signal edits restart a deterministic acquisition epoch, with a one-buffer listening crossfade for live replacements. WAV is float32 only. Saved captures retain raw samples for export, while reopening a patch starts a new run. The worklet consumes Worker-generated samples rather than taking over synthesis. A stalled Worker can interrupt audio.

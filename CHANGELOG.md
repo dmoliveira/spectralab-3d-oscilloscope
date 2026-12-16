@@ -4,6 +4,17 @@
 
 Dates refer to the original GitHub Pages deployments (UTC). Each tag points to the last published build of that version.
 
+## [v1.0.4](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.4) · Measuring slow beats
+
+In [Lab 06](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6), set B to 441 Hz and look for peaks one second apart. Try 440.1 Hz to see why a three-second recording can’t confirm a ten-second gap.
+
+- ✨ **Added:** Separate predicted and measured beat spacing, plus **Try it yourself** after the 442 Hz demonstration.
+- 🔄 **Changed:** **Paused preview** and **Captured trace** distinguish recalculated signals from saved samples. Notebook and Inspect now group counts consistently, such as 144,000 samples.
+- 🗑️ **Removed:** Automatic Lab 06 credit for viewing the demonstration. Tuning B to 438 or 442 Hz in your own attempt earns credit.
+- 🐛 **Fixed:** Lab 06 measures one-second gaps at 439 and 441 Hz and reports no beats at unison. Editing a paused signal keeps the original capture available for download.
+
+*16 December 2026 · [Compare with v1.0.3](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.3...v1.0.4)*
+
 ## [v1.0.3](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.3) · Meet the maker
 
 Press `6` for the [rear view](https://github.com/dmoliveira/spectralab-3d-oscilloscope/blob/v1.0.3/docs/images/rear.webp). Look for the gold signature below the serial number.

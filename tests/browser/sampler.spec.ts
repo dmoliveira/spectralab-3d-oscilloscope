@@ -70,7 +70,7 @@ test('the Analysis alias example keeps both sampling modes in a saved capture', 
 test('the guided alias lesson measures 300 Hz then 700 Hz with ideal teaching samples', async ({ page }) => {
   await page.goto('./#lab=10')
   const panel = page.locator('aside')
-  await expect(panel).toContainText('1000 samples')
+  await expect(panel).toContainText('1,000 samples')
   await enter(page, 'Prediction (Hz)', '300')
   await button(page, 'Check direct DFT').click()
   await expect(panel).toContainText('Measured peak: 300 Hz')

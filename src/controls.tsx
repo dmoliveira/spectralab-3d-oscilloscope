@@ -11,6 +11,7 @@ import {
   mixes,
   plots,
   round,
+  sampleNumber,
   shapes,
   sensitivity,
   sizes,
@@ -32,7 +33,7 @@ import { PartHelp } from './learn'
 import { isPart, type Part } from './parts'
 import { BandTools, BinSummary, Generators, PhasorContext, Warnings } from './workspace'
 import { outside, spectrumBand } from './ranges'
-import { pathName } from './axes'
+import { pathName, signalLabel } from './axes'
 import { quantity } from './entry'
 import { cursorReadings, cursorTime, cursorWarning, periodMarks, snaps } from './cursors'
 import './maths.css'
@@ -551,7 +552,13 @@ export function Controls() {
             </small>
           ) : (
             <>
-              <Select name="FFT length" choices={sizes} current={p.size} change={(size) => change({ size })} />
+              <Select
+                name="FFT length"
+                choices={sizes}
+                show={sampleNumber}
+                current={p.size}
+                change={(size) => change({ size })}
+              />
               <Select
                 name="Window"
                 choices={windows}
@@ -773,7 +780,7 @@ function CursorTools() {
         <small>
           {centre >= samples.length
             ? 'Outside current view'
-            : `Sample ${r.start + centre} · ${round(samples[centre], 6)} u · ${time(1 / r.fs)} per point`}
+            : `Sample ${sampleNumber(r.start + centre)} · ${round(samples[centre], 6)} u · ${time(1 / r.fs)} per point`}
         </small>
       </details>
     </>
@@ -786,11 +793,11 @@ function SpectrumInfo() {
   return (
     <>
       <p class="reading">
-        {hz(r.fs)} · {r.fft.n} samples
+        {hz(r.fs)} · {sampleNumber(r.fft.n)} samples
         <br />
         {time(r.fft.n / r.fs)} · Δf {round(r.fft.df, 6)} Hz
         <br />
-        {p.sampler ? 'Rectangular DFT · ideal samples' : p.window} · hop {r.fft.n / 2}
+        {p.sampler ? 'Rectangular DFT · ideal samples' : p.window} · hop {sampleNumber(r.fft.n / 2)}
       </p>
       <div class="reading">
         <Generators />
@@ -829,18 +836,20 @@ export function Inspect() {
         <button onClick={() => m.step()}>Step one sample</button>
       </div>
       <small>
-        Epoch {r.epoch} · Sample {r.index.toLocaleString()} ·{' '}
+        Epoch {r.epoch} · Sample {sampleNumber(r.index)} · {signalLabel(m)} ·{' '}
         {r.locked
           ? 'Triggered'
           : m.p.mode === 'Auto'
-            ? 'Free run'
+            ? m.run
+              ? 'Free run'
+              : 'Untriggered'
             : r.trigger
               ? 'Waiting · held trace'
               : 'Waiting · untriggered preview'}
         {r.trigger && (
           <>
             {' '}
-            · {r.trigger.source.toUpperCase()} {r.trigger.edge} at sample {round(r.trigger.sample, 4)}
+            · {r.trigger.source.toUpperCase()} {r.trigger.edge} at sample {sampleNumber(r.trigger.sample)}
           </>
         )}
       </small>
@@ -870,7 +879,7 @@ export function Inspect() {
             Multi-cycle estimate · N/Δt ≈ {round(1 / s.period, 2)} Hz
             <br />
             {s.cycles} cycles in {cursorTime(s.cycles * s.period)}
-            {s.fitted && ' (fitted)'} · {round(s.period * r.fs, 2)} samples/cycle
+            {s.fitted && ' (fitted)'} · {sampleNumber(round(s.period * r.fs, 2))} samples/cycle
           </div>
           {s.crossingsPerCycle > 1 && (
             <small>

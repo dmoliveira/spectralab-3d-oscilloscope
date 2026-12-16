@@ -13,6 +13,7 @@ export type View = {
   power: boolean
   charge: number
   run: boolean
+  captured: boolean
   volume: number
   muted: boolean
   learning: boolean

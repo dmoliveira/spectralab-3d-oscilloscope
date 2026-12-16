@@ -25,8 +25,109 @@ async function position(page: Page) {
   const text = await status(page).innerText()
   return {
     index: Number(text.match(/Sample ([\d,]+)/)?.[1].replaceAll(',', '')),
-    trigger: Number(text.match(/at sample ([\d.]+)/)?.[1]),
+    trigger: Number(text.match(/at sample ([\d,.]+)/)?.[1].replaceAll(',', '')),
   }
+}
+
+test('Lab 06 measures slow beats after restart and keeps captures separate from paused edits', async ({
+  page,
+}) => {
+  await page.goto('./#lab=6')
+  await button(page, 'Restart').click()
+  await button(page, 'Analysis').click()
+  const note = page.locator('.signal-note')
+  const reading = page.locator('aside .observation')
+  await expect(note).toContainText('Live signal · A+B')
+  await expect(field(page, 'B Frequency exact')).toHaveValue('445')
+  await expect(reading).toContainText('Peak spacing: 0.2 s (measured)')
+  for (const [hz, text] of [
+    ['439', 'Peak spacing: 1 s (measured)'],
+    ['440', 'No beats. Both generators have the same frequency.'],
+    ['441', 'Peak spacing: 1 s (measured)'],
+    ['441.5', 'Peak spacing: 0.667 s (measured)'],
+    ['440.1', 'Predicted spacing: 10 s · 0.1 Hz'],
+    ['440', 'No beats. Both generators have the same frequency.'],
+  ]) {
+    await enter(page, 'B Frequency exact', hz)
+    await expect(reading).toContainText(text)
+    if (hz === '440.1') await expect(reading).toContainText(/No measurement.*3 s/)
+  }
+  await button(page, 'Pause').click()
+  await button(page, 'Capture').click()
+  await expect(note).toContainText('Captured trace · A+B')
+  const original = await file(page, 'Metadata')
+  expect(JSON.parse(original.toString())).toMatchObject({
+    count: 144000,
+    sampleRate: 48000,
+    visibleTrace: { count: 144002 },
+    preset: { b: { hz: 440 } },
+  })
+  const audio = await file(page, 'WAV')
+  await field(page, 'Snapshot name').fill('Unison')
+  await button(page, 'Save snapshot').click()
+  const saved = button(page, 'Unison · samples')
+  await expect(saved).toBeVisible()
+  await button(page, 'Back to lab').click()
+  await enter(page, 'B Frequency exact', '445')
+  await expect(reading).toContainText('Peak spacing: 0.2 s (measured)')
+  await expect(note).toContainText('Paused preview · A+B')
+  await field(page, 'Expanded screens').selectOption('spectrum')
+  await expect(note).toContainText('Paused preview · A+B')
+  await button(page, 'Inspect').click()
+  await expect(status(page)).toContainText('Paused preview')
+  await button(page, 'Notebook').click()
+  await expect(page.locator('aside')).toContainText('Previous capture')
+  expect((await file(page, 'Metadata')).equals(original)).toBe(true)
+  expect((await file(page, 'WAV')).equals(audio)).toBe(true)
+  await button(page, 'Capture & pause').click()
+  await expect(note).toContainText('Captured trace')
+  expect(JSON.parse((await file(page, 'Metadata')).toString()).preset.b.hz).toBe(445)
+  await button(page, 'Run').click()
+  await expect(note).toContainText('Live signal · A+B')
+  await page.reload()
+  await expect(reading).toContainText('Peak spacing: 0.2 s (measured)')
+  await button(page, 'Notebook').click()
+  await saved.click()
+  await button(page, 'Notebook').click()
+  expect((await file(page, 'Metadata')).equals(original)).toBe(true)
+  expect((await file(page, 'WAV')).equals(audio)).toBe(true)
+})
+
+for (const locale of ['en-AU', 'pt-BR']) {
+  test.describe(`Sample counts in ${locale}`, () => {
+    test.use({ locale })
+    test('Notebook and Inspect group thousands consistently across single steps', async ({ page }) => {
+      await page.goto('./#lab=6')
+      await button(page, 'Analysis').click()
+      await expect(page.locator('.signal-note')).toContainText('Live signal · A+B')
+      await button(page, 'Capture').click()
+      const panel = page.locator('aside')
+      await expect(panel).toContainText('144,000 contiguous samples · 48,000 Hz')
+      await expect(panel).toContainText('144,002 points')
+      await button(page, 'Leave lab').click()
+      await field(page, 'Try a spectrum example').selectOption({ label: 'Sample 750 Hz at 1 kHz' })
+      await button(page, 'Inspect').click()
+      await expect(status(page)).toContainText('Sample 1,000 · Paused preview')
+      await expect(panel).toContainText('1,000 samples')
+      await expect(panel).toContainText('Nyquist')
+      await button(page, 'Mark one period').click()
+      await expect(panel).toContainText('Δt 4 ms · 1/Δt 250 Hz')
+      for (const sample of ['1,001', '1,002']) {
+        await button(page, 'Step one sample').click()
+        await expect(status(page)).toContainText(`Sample ${sample} ·`)
+      }
+      // With no trigger, the 20 ms view ends two samples before the clock.
+      await scopeControls(page)
+      await enter(page, 'Trigger level exact', '2')
+      await button(page, 'Inspect').click()
+      await expect(status(page)).toContainText('Untriggered')
+      await enter(page, 'Cursor 1 (s)', '19ms')
+      await page.getByText('Sample magnifier', { exact: true }).click()
+      await expect(panel.getByText(/^Sample 999 ·/)).toBeVisible()
+      await enter(page, 'Cursor 1 (s)', '20ms')
+      await expect(panel.getByText(/^Sample 1,000 ·/)).toBeVisible()
+    })
+  })
 }
 
 test('Inspect and the meter agree on solo B and mark a slow visible period', async ({ page }) => {
@@ -289,9 +390,9 @@ test('period marks, trace CSV and raw analysis downloads refer to the same froze
   await cursor.blur()
   await expect(panel).toContainText('Δy 0 u (interpolated)')
   await page.getByText('Sample magnifier', { exact: true }).click()
-  const sample = panel.getByText(/^Sample \d+ ·/)
+  const sample = panel.getByText(/^Sample [\d,]+ ·/)
   await expect(sample).toBeVisible()
-  const point = (await sample.innerText()).match(/^Sample (\d+) · ([-\d.]+) u/)
+  const point = (await sample.innerText()).replaceAll(',', '').match(/^Sample (\d+) · ([-\d.]+) u/)
   const stopped = await position(page)
   await button(page, 'Capture').click()
   const meta = JSON.parse((await file(page, 'Metadata')).toString())

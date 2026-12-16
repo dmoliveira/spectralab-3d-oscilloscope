@@ -25,7 +25,7 @@ SpectraLab runs a **dual-channel oscilloscope**, **FFT spectrum analyser** and *
 1. [Start phase cancellation](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5). Both generators produce a 440 Hz sine with peak 0.4. Predict what changing only the timing will do.
 2. Drag **B Phase** upwards, or enter a value in the guided panel. Watch the solid mint sum, the two component traces and the amber frequency peak.
 3. Find the smallest **RMS** reading you can. Are both generators still active? Open **Show the maths** to connect the measurement to the angle.
-4. Choose **Try 442 Hz**. Count the pulses over three seconds. Why does changing the pitch by just 2 Hz matter?
+4. Choose **Try 442 Hz**. Count the pulses over three seconds. Then choose **Try it yourself** and find a lower pitch that gives the same spacing.
 
 | Two active sources cancel | A small tuning change creates beats |
 |:--:|:--:|

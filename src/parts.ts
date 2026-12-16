@@ -1,5 +1,5 @@
 import type { Lab, Section } from './lab'
-import { format, spec, time, value, type Key } from './state'
+import { format, sampleNumber, spec, time, value, type Key } from './state'
 
 export const groups = [
   ['Screens', ['scope', 'spectrum']],
@@ -180,7 +180,7 @@ export function explain(id: Part, lab: Lab): Explanation {
         reading: !power ? 'Standby' : run ? 'Running' : 'Paused',
         summary: 'The light tells you whether the instrument is collecting new values.',
         detail:
-          'Green means running. Amber means the current trace is held still for inspection. Even a perfectly steady wave can be live: the trigger lines up each new trace.',
+          'Green means running. Amber pauses the sample clock. Changing a generator while paused recalculates a preview. A capture in Notebook keeps its original samples.',
         tryIt:
           'Open Inspect and watch the sample number increase. Pause and check that it stops. Choose Run to continue.',
         target: 'Inspect',
@@ -188,7 +188,7 @@ export function explain(id: Part, lab: Lab): Explanation {
     case 'rate':
       return {
         name: 'Sample rate',
-        reading: `${rate.toLocaleString()} Sa/s`,
+        reading: `${sampleNumber(rate)} Sa/s`,
         summary: 'Counts how many snapshots of the signal the instrument takes each second.',
         detail:
           'Each snapshot is a sample. At 48 kSa/s the instrument captures 48,000 values per second. Too few samples can make a fast wave look like a slower one.',

@@ -102,6 +102,8 @@ export type Channel = 'a' | 'b'
 export type Key = `${Channel}.${Dial}` | 'time' | 'gain' | 'level' | 'volume'
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 export const round = (n: number, d = 3) => Number(n.toFixed(d))
+// Match the decimal point in measurements, even on decimal-comma browsers.
+export const sampleNumber = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 4 }).format
 export const hz = (n: number) => (round(n, 2) >= 1000 ? `${round(n / 1000, 3)} kHz` : `${round(n, 2)} Hz`)
 export const time = (s: number) =>
   round(Math.abs(s), 6) >= 1

@@ -1,4 +1,4 @@
-import { format, value } from '../state'
+import { format, sampleNumber, value } from '../state'
 import type { View } from '../displays'
 import { tau } from '../dsp/engine'
 import type { Finish } from '../appearance'
@@ -303,7 +303,7 @@ export function readouts(c: C, v: View, finish: Finish) {
     text(c, format(k, value(v.p, k, v.volume)), x, y, 6.4, ink)
   }
   text(c, `${v.p.edge === 'Rising' ? '↑' : '↓'} ${v.p.mode.toUpperCase()}`, 538, 175, 5.3, ink)
-  text(c, v.p.sampler ? `${v.p.sampler} Sa/s` : '48 kSa/s', 386, 19.8, 6, ink)
+  text(c, v.p.sampler ? `${sampleNumber(v.p.sampler)} Sa/s` : '48 kSa/s', 386, 19.8, 6, ink)
   text(c, v.run ? 'RUN' : 'HOLD', 456, 19.5, 6, ink)
 }
 export function buttonFace(c: C, id: string, v: View) {

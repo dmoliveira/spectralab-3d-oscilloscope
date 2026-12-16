@@ -1,5 +1,6 @@
-import { initial, type Key, type Patch, round } from './state'
+import { initial, type Key, type Patch, round, sampleNumber, time } from './state'
 import { projection } from './dsp/analysis'
+import { beatSeconds, maxBeatHz, measureBeats } from './dsp/beats'
 import { simulate } from './dsp/engine'
 import type { Scope } from './dsp/scope'
 
@@ -88,7 +89,7 @@ export const labs: Lab[] = [
     hints: ['Try bringing the frequencies closer.', 'Aim for a difference of 2 Hz in either direction.'],
     why: 'As the waves drift past each other, they repeatedly reinforce and cancel. The pulse rate is their frequency difference.',
     maths: 'Envelope = 2A |cos(π Δf t + Δφ/2)|. A 2 Hz difference gives 0.5 s between maxima.',
-    code: 'Find local peaks of the absolute sum in short bins over a three-second capture.',
+    code: 'Smooth the squared sum over 40 ms at a time. Find peaks with a dip between them in a fixed 3 s recording. Divide the time from the first peak to the last by the number of gaps.',
     extend: 'Compare 438 and 442 Hz. What changes if you multiply instead of adding?',
   },
   {
@@ -238,26 +239,35 @@ export function preset(id: number) {
 export function evidence(p: Patch, fs: number, id: number) {
   let error = Infinity,
     spacing = 0,
+    peakCount = 0,
     hum = 0,
     note = 0
-  if (id === 5 || id === 10) {
-    const { result } = simulate(p, 3 * fs, fs)
-    if (id === 5) {
-      const peaks: number[] = []
-      const bins = Array.from({ length: 150 }, (_, i) => {
-        let peak = 0
-        for (let j = Math.floor((i * fs) / 50); j < ((i + 1) * fs) / 50; j++)
-          peak = Math.max(peak, Math.abs(result[j]))
-        return peak
-      })
-      for (let i = 1; i < 149; i++)
-        if (bins[i] > bins[i - 1] && bins[i] >= bins[i + 1] && bins[i] > p.a.peak * 1.95) peaks.push(i)
-      if (peaks.length >= 4) spacing = (peaks[peaks.length - 1] - peaks[0]) / (50 * (peaks.length - 1))
-    } else {
-      const x = result.subarray(2 * fs)
-      hum = 20 * Math.log10(Math.max(1e-9, projection(x, 50, fs).amp / 0.2))
-      note = 20 * Math.log10(Math.max(1e-9, projection(x, 440, fs).amp / 0.4))
+  let predictedBeatHz: number | undefined
+  let beatLimit: 'window' | 'rate' | 'carrier' | undefined
+  if (
+    id === 5 &&
+    !p.sampler &&
+    p.filter === 'Bypass' &&
+    p.mix === 'A+B' &&
+    [p.a, p.b].every((s) => s.enabled && s.shape === 'Sine' && !s.offset && s.peak > 0)
+  ) {
+    predictedBeatHz = Math.abs(p.a.hz - p.b.hz)
+    // Allow at least four carrier cycles per smoothing window. Near DC or
+    // Nyquist, carrier ripple in the squared signal can mimic a slow beat.
+    const inBand = [p.a, p.b].every((s) => s.hz >= 100 && s.hz <= fs / 2 - 100)
+    if (predictedBeatHz > maxBeatHz) beatLimit = 'rate'
+    else if (predictedBeatHz && predictedBeatHz * beatSeconds <= 1) beatLimit = 'window'
+    else if (!inBand) beatLimit = 'carrier'
+    else if (predictedBeatHz) {
+      const measured = measureBeats(simulate(p, beatSeconds * fs, fs).result, fs)
+      spacing = measured.spacing
+      peakCount = measured.peaks.length
     }
+  }
+  if (id === 10) {
+    const x = simulate(p, 3 * fs, fs).result.subarray(2 * fs)
+    hum = 20 * Math.log10(Math.max(1e-9, projection(x, 50, fs).amp / 0.2))
+    note = 20 * Math.log10(Math.max(1e-9, projection(x, 440, fs).amp / 0.4))
   }
   if (id === 6 || id === 8) {
     const n = Math.round(fs / (id === 6 ? 5 : 50)),
@@ -269,7 +279,7 @@ export function evidence(p: Patch, fs: number, id: number) {
     }
     if (id === 8) error = Math.sqrt(error / n)
   }
-  return { error, spacing, hum, note }
+  return { error, spacing, predictedBeatHz, peakCount, beatLimit, hum, note }
 }
 export type Reading = ReturnType<Scope['frame']> & {
   extra: ReturnType<typeof evidence>
@@ -393,11 +403,26 @@ function bothHum(p: Patch) {
 export function observation(id: number, r: Reading) {
   const { stats: s, extra: e } = r
   if (id === 10) return `Hum ${round(e.hum, 1)} dB · Note ${round(e.note, 2)} dB`
-  if (id === 5) return `Peak spacing: ${e.spacing ? `${round(e.spacing)} s` : 'measuring…'}`
+  if (id === 5) {
+    const rate = e.predictedBeatHz
+    if (rate === undefined) return 'Use two active sine waves in A+B. Restart to restore the lab settings.'
+    if (!rate) return 'No beats. Both generators have the same frequency.'
+    const gap = e.beatLimit === 'rate' ? time(1 / rate) : `${round(1 / rate)} s`
+    const prediction = `Predicted spacing: ${gap} · ${round(rate, 6) || rate.toExponential(2)} Hz`
+    if (e.beatLimit === 'rate')
+      return `${prediction}\nThe lab measures slow beats up to ${maxBeatHz} Hz. Bring the tones closer.`
+    if (e.beatLimit === 'window')
+      return `${prediction}\nNo measurement. The fixed ${beatSeconds} s recording is too short for two peaks.`
+    if (e.beatLimit === 'carrier')
+      return `${prediction}\nNo measurement. Keep both tones at least 100 Hz from zero and Nyquist.`
+    if (!e.spacing)
+      return `${prediction}\nNo measurement. The ${beatSeconds} s check needs at least two clear, regularly spaced peaks.`
+    return `Peak spacing: ${round(e.spacing)} s (measured)\n${prediction}\n${e.peakCount} interior peaks · ${beatSeconds} s record`
+  }
   if (id === 6 || id === 8) return `${id === 6 ? 'Radius' : 'RMS'} error: ${round(e.error, 4)}`
   if (id === 1 || id === 3)
     return `${round(s.pp)} p-p · ${id === 3 ? `Mean ${round(s.mean)}` : `${round(s.hz ?? 0)} Hz`}`
   if (id === 0) return `View: ${round(r.data.a.length / r.fs, 2)} s`
-  if (id === 7 || id === 9) return `Spacing: ${round(r.fft.df)} Hz · ${r.fft.n} samples`
+  if (id === 7 || id === 9) return `Spacing: ${round(r.fft.df)} Hz · ${sampleNumber(r.fft.n)} samples`
   return `Residual: ${round(s.rms, 5)} RMS · ${Math.round(s.seconds * 1000)} ms`
 }

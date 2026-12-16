@@ -7,6 +7,28 @@ async function enter(p: Page, name: string, text: string) {
   await field.press('Enter')
 }
 
+test('frequency entry retains the last valid reading and accepts both exact limits', async ({ page }) => {
+  await page.goto('./analysis.html')
+  await button(page, 'Pause').click()
+  await button(page, 'Controls').click()
+  const alert = page.getByRole('alert')
+  const field = page.getByLabel('A Frequency exact')
+  const readings = page.locator('.workspace-readings')
+  for (const [valid, invalid] of [
+    ['750', '-5'],
+    ['0.1', '0.099'],
+    ['20000', '20001'],
+  ]) {
+    await enter(page, 'A Frequency exact', valid)
+    await expect(alert).toHaveCount(0)
+    await expect(readings).toContainText(`Generator A · ${valid} Hz`)
+    await enter(page, 'A Frequency exact', invalid)
+    await expect(alert).toHaveText('Enter 0.1 to 20000 Hz. Previous value retained.')
+    await expect(field).toHaveValue(valid)
+    await expect(readings).toContainText(`Generator A · ${valid} Hz`)
+  }
+})
+
 test('reveals a hidden tone, resolves a product and reopens the measured alias muted', async ({ page }) => {
   await page.setViewportSize({ width: 1278, height: 828 })
   await page.goto('./analysis.html')

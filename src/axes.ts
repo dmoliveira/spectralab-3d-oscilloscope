@@ -5,6 +5,8 @@ import type { Reading } from './lessons'
 import { spectrumBand } from './ranges'
 
 export const pathName = (p: Patch) => (p.filter === 'Bypass' ? p.mix : `${p.filter}(${p.mix})`)
+export const signalLabel = (v: Pick<View, 'run' | 'captured'>) =>
+  v.run ? 'Live signal' : v.captured ? 'Captured trace' : 'Paused preview'
 const degrees = (a: number) => `${round(((a % 360) + 360) % 360, 1)}°`
 export function phasors(p: Patch, angle: number) {
   const a = p.a.enabled ? p.a.peak : 0,
@@ -44,7 +46,7 @@ export function compatibleSum(p: Patch): Patch {
 export function axes(v: View, r: Reading, elapsed: number) {
   const { p, angle, rotation, speed } = v
   const wave = pathName(p)
-  const live = 'Live signal',
+  const signal = signalLabel(v),
     demo = 'Mathematical demonstration'
   const phase = (((p.a.phase + angle) % 360) + 360) % 360
   const rad = (phase * tau) / 360
@@ -52,13 +54,15 @@ export function axes(v: View, r: Reading, elapsed: number) {
   switch (p.plot) {
     case 'Scope':
       return {
-        kind: live,
+        kind: signal,
         drawing: wave,
-        top: `${v.run && (r.locked || p.mode === 'Auto') ? 'LIVE' : 'HOLD'} · ${wave}`,
+        top: `${!v.run ? signal.toUpperCase() : r.locked || p.mode === 'Auto' ? 'LIVE' : 'HOLD'} · ${wave}`,
         status: r.locked
           ? `TRIG ${p.edge === 'Rising' ? '↑' : '↓'} ${p.trigger.toUpperCase()}`
           : p.mode === 'Auto'
-            ? 'FREE RUN'
+            ? v.run
+              ? 'FREE RUN'
+              : 'UNTRIGGERED'
             : r.trigger
               ? 'WAIT · HELD TRACE'
               : 'WAIT · PREVIEW',
@@ -137,10 +141,10 @@ export function axes(v: View, r: Reading, elapsed: number) {
       const { lo, hi, log } = spectrumBand(p, r)
       const range = `${hz(lo)}–${hz(hi)}${log ? ' log' : ''}`
       return {
-        kind: live,
+        kind: signal,
         drawing: wave,
         top: `${p.plot.toUpperCase()} · ${wave}`,
-        status: v.run ? 'LIVE' : 'HOLD',
+        status: v.run ? 'LIVE' : signal.toUpperCase(),
         bottom:
           p.plot === 'Spectrogram'
             ? [`t → ${time(elapsed)}`, `↑ ${range}`, '−85…0 dB']

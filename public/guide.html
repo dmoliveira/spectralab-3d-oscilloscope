@@ -57,7 +57,7 @@
     <li><strong>Type a value.</strong> Try <code>440Hz</code> or <code>1k</code> for frequency, <code>100us</code> or <code>0.5ms</code> for time. Phase uses degrees: <code>45deg</code> is an eighth turn. Enter radians as <code>π/2</code> or <code>1.57rad</code>. Filter Q accepts <code>1/sqrt(2)</code>. A field with the wrong units keeps its last valid value.</li>
     <li><strong>Mix.</strong> A and B are independent. Enable both and select A+B to add them. A−B subtracts, A×B multiplies. The dotted components and solid result share one scale. Solo changes the route. A muted monitor still measures the signal.</li>
     <li><strong>Listen.</strong> Start with low volume. Press M to listen or mute. Space pauses acquisition outside a field or button. The audible path removes DC and limits peaks; measurements and files use raw data.</li>
-    <li><strong>Inspect.</strong> Open the crosshair icon for cursors, RMS and a peak list. Pause for a fixed interval. The next-sample button advances one sample.</li>
+    <li><strong>Inspect.</strong> Open the crosshair icon for cursors, RMS and a peak list. Pause stops the clock. Step advances one sample. Changing a generator while paused recalculates a <strong>Paused preview</strong>.</li>
     <li><strong>Compare.</strong> In ƒ(x) → <a href="./maths.html">Visual maths</a>, choose an equation preset or change only the main display. Reset view stops the visual clock and restores the original orientation. Restore experiment brings back your settings from before entering Visual maths. Reset to defaults loads the starting lesson or the standard 440 Hz instrument.</li>
   </ol>
   <p>On small screens choose Scope or Spectrum below the instrument. Open the sliders icon for numerical controls. On a device without WebGL, the same plots and controls work in 2D. In Controls → Display, choose clean precision mode to reduce glow.</p>
@@ -118,9 +118,11 @@
   <h3><a href="./#lab=4">04 · Add a constant</a></h3>
   <p>Raise the mean to 0.30. Check peak-to-peak and the zero-frequency bin. Compare RMS with AC RMS: which one would help measure ripple on a power supply?</p>
   <h3><a href="./#lab=5">05 · Cancel two active waves</a></h3>
-  <p>Predict whether a timing change alone can silence the sum. Turn B phase, leaving both 440 Hz peaks at 0.4. Aim for less than 0.005 RMS, then change only B peak to 0.35. Explain the residual using the two component traces.</p>
+  <p>Predict whether a timing change alone can silence the sum. Turn B phase, leaving both 440 Hz peaks at 0.4. Aim for less than 0.005 RMS. Choose <strong>Try 442 Hz</strong> for a demonstration. Select <strong>Try it yourself</strong> to start Lab 06 at 445 Hz and earn credit for your own measurement.</p>
+  <p>For another cancellation experiment, return to Lab 05, cancel the sum and change only B peak to 0.35. Explain the residual using the two component traces.</p>
   <h3><a href="./#lab=6">06 · Hear two beats per second</a></h3>
-  <p>Adjust B until six loud regions fit into three seconds. Compare the width of a fast carrier cycle with the spacing of the envelope maxima. Transfer: two guitar strings played together produce slower pulses as they approach unison.</p>
+  <p>Keep A at 440 Hz. Compare B at 441 Hz and 440 Hz. What happens to the pulses as the tones approach unison? Now tune B for two pulses per second. Can you do it on either side of 440 Hz?</p>
+  <p>The frequency difference predicts the beat rate. At 440.1 Hz, that difference is 0.1 Hz, so the predicted gap is 10 seconds. The lab checks a fixed three-second recording for at least two clear peaks away from the edges. Waiting or zooming does not extend this check.</p>
   <h3><a href="./#lab=7">07 · Draw a Lissajous figure</a></h3>
   <p>Make a circle with A on the horizontal axis and B on the vertical axis. Find a second phase that gives a circle with reversed motion. Change the frequencies to a 2:3 ratio and sketch the result.</p>
   <h3><a href="./#lab=8">08 · Identify two hidden tones</a></h3>
@@ -137,7 +139,8 @@
   <h3>Why is a 440 Hz peak labelled 439.45 Hz?</h3>
   <p>At 48 kHz, an 8,192-sample transform tests frequencies spaced by 48,000 / 8,192 = 5.859375 Hz. Bin 75 sits at 439.453125 Hz. This is a bin centre, not a change in generator pitch. Try 375 Hz, a rectangular window and N = 4,096. Save the plot. Change to 380 Hz, then switch to Hann. Compare distant leakage and peak width.</p>
   <h3>Take evidence with you</h3>
-  <p><strong>Capture</strong> pauses and opens Notebook. Choose <strong>Visible trace CSV</strong> for the sweep on screen, including the points needed to draw its edges. Choose <strong>CSV</strong> for the most recent analysis samples, or WAV for the same unscaled result. <strong>Metadata</strong> records the trigger and exact ranges for both CSV files.</p>
+  <p><strong>Capture</strong> pauses and opens Notebook. Choose <strong>Visible trace CSV</strong> for the captured sweep, including the points needed to draw its edges. Choose <strong>CSV</strong> for the trailing analysis samples, or WAV for the same unscaled result. A three-second capture at 48 kHz has 144,000 analysis samples and 144,002 trace points. <strong>Metadata</strong> records the trigger and exact ranges for both CSV files.</p>
+  <p>Editing a paused signal leaves the original sample downloads in Notebook. PNG images show the current displays. Save a named snapshot to keep a capture across restarts or before taking another one.</p>
   <p>Notebook saves named snapshots and notes locally. A shared link or JSON file restarts the settings. It omits notes, recorded samples and sound permission. Download Markdown separately to keep predictions and conclusions. Deleting site data removes local work.</p>
   <h2 id="teachers">Teaching routes</h2>
   <p><strong>10 minutes:</strong> prediction (1), cancellation (3), beats (3), explain a before/after pair (3).</p>

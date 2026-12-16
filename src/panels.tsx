@@ -17,7 +17,7 @@ import { lab as m, type Panel } from './lab'
 import { cancellationFeedback, labs, observation } from './lessons'
 import { Controls, Dial, Inspect, Marks, Maths, NumberBox, TermControl } from './controls'
 import { csv, download, exportData } from './io'
-import { share } from './state'
+import { sampleNumber, share } from './state'
 import { Customise } from './customise'
 import { Learn } from './learn'
 import { author, profile, repo, support } from './links'
@@ -65,7 +65,16 @@ function Experiment() {
         </button>
       </div>
       <h2>{l.question}</h2>
-      {!(m.passed || m.revealed) && (
+      {m.beatDemo && (
+        <div class="stack">
+          <span class="eyebrow">Demonstration</span>
+          <p>We set B to 442 Hz. Explore the spacing here, then try the lab yourself to earn credit.</p>
+          <button class="primary" onClick={() => m.lesson(m.id)}>
+            Try it yourself <ArrowRight />
+          </button>
+        </div>
+      )}
+      {!(m.beatDemo || m.passed || m.revealed) && (
         <div class="stack">
           <span class="eyebrow">Predict</span>
           {l.predict}
@@ -82,7 +91,7 @@ function Experiment() {
           )}
         </div>
       )}
-      <p>{l.task}</p>
+      {!m.beatDemo && <p>{l.task}</p>}
       {l.control === 'cursors' || l.control === 'bins' ? (
         <Marks bins={l.control === 'bins'} />
       ) : l.control === 'terms' ? (
@@ -135,8 +144,10 @@ function Experiment() {
           </text>
         </svg>
       )}
-      <div class={`reading ${m.passed ? 'success' : ''}`}>{r ? observation(m.id, r) : 'Measuring…'}</div>
-      {m.passed || m.revealed ? (
+      <div class={`reading observation ${m.passed ? 'success' : ''}`}>
+        {r ? observation(m.id, r) : 'Measuring…'}
+      </div>
+      {m.beatDemo || m.passed || m.revealed ? (
         <div class="result">
           <strong>{m.passed ? '✓ Measured successfully' : 'Explanation'}</strong>
           <p>{m.id === 4 && m.passed && r ? cancellationFeedback(r.stats.rms) : l.why}</p>
@@ -262,9 +273,15 @@ function Notebook() {
       </button>
       {cap && (
         <>
+          {!m.captured && (
+            <small class="hint">
+              Previous capture. The sample downloads below keep the original data and settings. Capture again to
+              use the current signal.
+            </small>
+          )}
           <small>
-            Trailing analysis · {cap.count.toLocaleString()} contiguous samples · {cap.fs} Hz · index{' '}
-            {cap.start}. Raw float WAV preserves over-range values.
+            Trailing analysis · {sampleNumber(cap.count)} contiguous samples · {sampleNumber(cap.fs)} Hz · index{' '}
+            {sampleNumber(cap.start)}. Raw float WAV preserves over-range values.
           </small>
           <div class="row">
             {(['CSV', 'WAV', 'Metadata'] as const).map((t) => (
@@ -279,14 +296,15 @@ function Notebook() {
                 Visible trace CSV
               </button>
               <small>
-                Epoch {cap.trace.epoch} · {cap.trace.count.toLocaleString()} points from index {cap.trace.start}
-                , including edge samples. Metadata gives the exact display, trigger, measurement and FFT
-                positions.
+                Epoch {cap.trace.epoch} · {sampleNumber(cap.trace.count)} points from index{' '}
+                {sampleNumber(cap.trace.start)}, including edge samples. Metadata gives the exact display,
+                trigger, measurement and FFT positions.
               </small>
             </>
           )}
         </>
       )}
+      <h3>Current displays</h3>
       <div class="row wrap">
         {(['scope', 'spectrum'] as const).map((s) => (
           <button

@@ -663,6 +663,9 @@ progress {
   font: 600 12px / 1.65 var(--mono);
   overflow-wrap: anywhere;
 }
+.observation {
+  white-space: pre-line;
+}
 .tabs {
   display: flex;
   gap: 3px;

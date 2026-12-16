@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Maximize2, Minus, Plus } from 'lucide-preact'
 import { lab as m, layouts, type Screen } from './lab'
-import { axes, compatibleSum, matchesSum, pathName } from './axes'
+import { axes, compatibleSum, matchesSum, pathName, signalLabel } from './axes'
 import { advisories, estimate, fold, hiddenPeak, spectrumBand } from './ranges'
 import { bandModes, hz, initial, round, time, type Patch } from './state'
 import { db } from './dsp/analysis'
@@ -125,6 +125,7 @@ export function SignalNote() {
   const band = spectrumBand(p, r)
   const f = m.panel === 'Learn' ? undefined : hiddenPeak(p, r, band)
   const legend = axes(m.view, r, m.displays.elapsed / r.fs)
+  const signal = signalLabel(m)
   const spectrumOnly = m.expanded ? m.screen === 'spectrum' : (m.mobile || m.fallback) && m.tab === 'Spectrum'
   const showContext = p.plot !== 'Scope' || m.expanded
   if (!showContext && f === undefined) return null
@@ -132,13 +133,13 @@ export function SignalNote() {
     <div class="signal-note" style={{ visibility: m.power ? 'visible' : 'hidden' }}>
       {spectrumOnly ? (
         <div>
-          <b>Live signal</b> · {pathName(p)}
+          <b>{signal}</b> · {pathName(p)}
         </div>
       ) : (
         showContext && (
           <div>
             <b>{legend.kind}</b> · {legend.drawing}
-            {legend.kind !== 'Live signal' && <> · Signal: {pathName(p)}</>}
+            {legend.kind !== signal && <> · Signal: {pathName(p)}</>}
           </div>
         )
       )}

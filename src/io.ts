@@ -27,6 +27,7 @@ export function pinCapture(record: ReturnType<Scope['capture']>, screen: Screen,
 }
 export type Capture = SampleRecord & {
   trace?: ReturnType<typeof pinCapture>['trace']
+  legacyPreset?: Patch
   effectiveIdeal?: boolean
 }
 export type RecordEntry = {
@@ -34,6 +35,7 @@ export type RecordEntry = {
   notes: string
   p: Patch
   id: number
+  beatDemo?: boolean
   date: number
   camera: Camera
   capture?: Capture
@@ -109,7 +111,7 @@ export function wav({ data, fs, count }: Capture) {
 }
 export function metadata(c: Capture, fallback: Patch) {
   const t = c.trace
-  const preset = t?.preset ?? fallback
+  const preset = t?.preset ?? c.legacyPreset ?? fallback
   // Older snapshots predate the teaching override and used the preset flag.
   const effectiveIdeal = c.effectiveIdeal ?? preset.ideal
   return {

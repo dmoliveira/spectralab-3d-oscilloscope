@@ -9,6 +9,7 @@ import {
   position,
   readPreset,
   round,
+  sampleNumber,
   schema,
   shapes,
   spec,
@@ -82,6 +83,7 @@ export class Lab {
   part?: Part
   beforeLearn?: { panel?: Panel; intro: boolean; selected?: Key; help?: Part; layout: Lab['layout'] }
   id = -1
+  beatDemo = false
   hints = 0
   prediction = ''
   passed = false
@@ -112,6 +114,11 @@ export class Lab {
   private pinned?: ReturnType<typeof screenRecord>
   get capturing() {
     return !!this.pendingCapture
+  }
+  get captured() {
+    // Only the pinned screen shares the capture's arrays. A restart can
+    // repeat the same settings and indices with a different record.
+    return !this.run && !!this.capture?.trace && this.capture.trace.data === this.current?.data
   }
   speed = 0
   angle = 0
@@ -150,6 +157,7 @@ export class Lab {
       power: this.power,
       charge: this.charge,
       run: this.run,
+      captured: this.captured,
       volume: this.volume,
       muted: this.muted,
       learning,
@@ -194,7 +202,7 @@ export class Lab {
         if (pending && data.revision === this.revision && data.epoch === pending.screen.epoch) {
           this.capture = pinCapture(data.capture, pending.screen, pending.preset)
           this.open('Notebook')
-          this.notice(`Captured ${this.capture?.count.toLocaleString()} samples`)
+          this.notice(`Captured ${sampleNumber(this.capture.count)} samples`)
         } else this.refresh()
         return
       }
@@ -254,6 +262,7 @@ export class Lab {
         this.notes = last.notes
         this.p = schema.parse(last.p)
         this.id = last.id
+        this.beatDemo = !!last.beatDemo
         this.intro = false
         if (this.lab) this.panel = 'Experiment'
       }
@@ -416,7 +425,6 @@ export class Lab {
     this.pinned = undefined
     this.passed = false
     this.stable = ''
-    this.capture = undefined
     if (this.command) cancelAnimationFrame(this.command)
     this.command = requestAnimationFrame(() => {
       this.worker.postMessage({
@@ -433,7 +441,7 @@ export class Lab {
   }
   evaluate() {
     const r = this.current
-    if (!r || !this.lab || this.passed) return
+    if (!r || !this.lab || this.beatDemo || this.passed) return
     const key = JSON.stringify([this.revision, this.marks, r.epoch])
     if (!this.power || !check(this.id, this.p, r, this.marks) || (this.id === 9 && !this.verified)) {
       this.stable = ''
@@ -564,7 +572,7 @@ export class Lab {
     const fitted = autoSet(this.p, this.current, this.locks)
     this.change(fitted)
     this.notice(
-      `Auto Set · ${time(fitted.time)}/div · ${fitted.gain} u/div · centre ${fitted.pan} u · ${fitted.trigger.toUpperCase()} trigger · ${fitted.sampler || fitted.size} samples · ${fitted.bandMode === 'Locked' ? 'range locked' : 'range fitted'}`,
+      `Auto Set · ${time(fitted.time)}/div · ${fitted.gain} u/div · centre ${fitted.pan} u · ${fitted.trigger.toUpperCase()} trigger · ${sampleNumber(fitted.sampler || fitted.size)} samples · ${fitted.bandMode === 'Locked' ? 'range locked' : 'range fitted'}`,
     )
   }
   setBand(lower: number, span: number) {
@@ -842,7 +850,7 @@ export class Lab {
     this.enabling = false
     this.refresh()
   }
-  load(p: Patch, id = -1) {
+  load(p: Patch, id = -1, beatDemo = false) {
     this.end()
     this.silence()
     this.power = true
@@ -850,6 +858,8 @@ export class Lab {
     this.charge = 1
     this.mathsOrigin = undefined
     this.id = id
+    this.beatDemo = beatDemo
+    this.capture = undefined
     this.p = p
     this.history = []
     this.bin = undefined
@@ -891,6 +901,7 @@ export class Lab {
     // Hidden tones and alias prediction use the time-cursor slots for Hz.
     if (this.id === 7 || this.id === 9) this.marks = [0, 0]
     this.id = -1
+    this.beatDemo = false
     this.passed = false
     this.verified = false
     if (this.panel === 'Experiment') this.open()
@@ -899,12 +910,16 @@ export class Lab {
   }
   beats() {
     this.mathsOrigin = undefined
-    const p = { ...this.p, b: { ...this.p.b, hz: 442 }, time: 0.3 }
+    this.record(this.p)
+    this.p = { ...this.p, b: { ...this.p.b, hz: 442 }, time: 0.3 }
     this.id = 5
+    this.beatDemo = true
     this.prediction = ''
     this.hints = 0
     this.revealed = false
-    this.change(p)
+    // The lesson changes even if the learner already dialled in 442 Hz.
+    this.send()
+    this.persist()
     this.open('Experiment')
   }
   resetProjection() {
@@ -982,6 +997,7 @@ export class Lab {
       p: this.p,
       notes: this.notes,
       id: this.id,
+      beatDemo: this.beatDemo,
       camera: this.camera,
       name,
       capture: auto ? undefined : this.capture,
@@ -999,9 +1015,10 @@ export class Lab {
   }
   restore(entry: RecordEntry) {
     this.notes = entry.notes
-    this.load(schema.parse(entry.p), entry.id)
+    this.load(schema.parse(entry.p), entry.id, entry.beatDemo)
     this.move(entry.camera)
     this.capture = entry.capture
+    if (this.capture && !this.capture.trace) this.capture.legacyPreset ??= entry.p
     this.notice(
       entry.capture ? 'Preset restarted. Original samples are in Notebook.' : 'Snapshot restored · muted',
     )
@@ -1012,7 +1029,7 @@ export class Lab {
   }
   log() {
     if (!this.lab || !this.current) return
-    this.notes += `\n### ${this.lab.title}\nPrediction: ${this.prediction || '—'}\n${observation(this.id, this.current)}\nConclusion: \n`
+    this.notes += `\n### ${this.lab.title}${this.beatDemo ? ' · Demonstration' : ''}\nPrediction: ${this.prediction || '—'}\n${observation(this.id, this.current)}\nConclusion: \n`
     this.persist()
     this.open('Notebook')
   }
