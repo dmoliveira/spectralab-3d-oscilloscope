@@ -83,8 +83,12 @@ it('arms Single after pre-roll and stops on the first new edge even in a long bl
   s.advance(512)
   const c = s.capture()
   expect(c.start + c.count).toBe(stopped.index)
-  s.arm()
-  expect(s.frame().locked).toBe(false)
-  for (let n = 0; n < 20; n++) s.advance(77)
-  expect(s.frame().trigger?.sample).toBeCloseTo(first + 480, 6)
+  for (let cycle = 1; cycle <= 3; cycle++) {
+    s.arm()
+    expect(s.frame().locked).toBe(false)
+    for (let n = 0; n < 20; n++) s.advance(77)
+    const next = s.frame()
+    expect(next.locked).toBe(true)
+    expect(next.trigger?.sample).toBeCloseTo(first + cycle * 480, 6)
+  }
 })
