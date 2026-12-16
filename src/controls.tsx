@@ -24,7 +24,7 @@ import {
   type Patch,
   type Channel,
 } from './state'
-import { terms } from './dsp/engine'
+import { idealSampling, terms } from './dsp/engine'
 import { db } from './dsp/analysis'
 import { preset } from './lessons'
 import { equations, sourceEquation } from './maths'
@@ -183,11 +183,21 @@ function Range({
     </label>
   )
 }
-function Toggle({ name, on, set }: { name: string; on: boolean; set: (v: boolean) => void }) {
+function Toggle({
+  name,
+  on,
+  set,
+  disabled,
+}: {
+  name: string
+  on: boolean
+  set: (v: boolean) => void
+  disabled?: boolean
+}) {
   return (
     <label class="pair">
       {name}
-      <input type="checkbox" checked={on} onChange={() => set(!on)} />
+      <input type="checkbox" checked={on} disabled={disabled} onChange={() => set(!on)} />
     </label>
   )
 }
@@ -348,11 +358,20 @@ function Source({ ch }: { ch: Channel }) {
       {s.shape !== 'White noise' && <Dial id={`${ch}.phase`} />}
       <Dial id={`${ch}.offset`} />
       {s.shape === 'Pulse' && <Dial id={`${ch}.duty`} />}
-      <Toggle name="Ideal sampled" on={m.p.ideal} set={(ideal) => change({ ideal })} />
+      <Toggle
+        name="Ideal sampled"
+        on={idealSampling(m.p)}
+        disabled={!!m.p.sampler}
+        set={(ideal) => change({ ideal })}
+      />
       <small>
-        {m.p.ideal
-          ? 'Discontinuities may alias.'
-          : 'Band-limited edge correction on pulse, saw, square and triangle.'}
+        {m.p.sampler
+          ? m.p.ideal
+            ? 'Ideal samples stay on when you switch off the teaching sampler in FFT.'
+            : 'The teaching sampler uses ideal samples. Switch it off in FFT to return to edge correction.'
+          : m.p.ideal
+            ? 'Discontinuities may alias.'
+            : 'Edge correction smooths pulse, saw, square and triangle waves.'}
       </small>
       <details>
         <summary>Knobs and exact values</summary>
@@ -526,7 +545,11 @@ export function Controls() {
             current={p.sampler}
             change={(sampler) => change({ sampler })}
           />
-          {!p.sampler && (
+          {p.sampler ? (
+            <small>
+              Ideal samples · 1 s rectangular DFT · visual only. Edge correction is bypassed on both channels.
+            </small>
+          ) : (
             <>
               <Select name="FFT length" choices={sizes} current={p.size} change={(size) => change({ size })} />
               <Select
@@ -767,7 +790,7 @@ function SpectrumInfo() {
         <br />
         {time(r.fft.n / r.fs)} · Δf {round(r.fft.df, 6)} Hz
         <br />
-        {p.sampler ? 'Rectangular DFT' : p.window} · hop {r.fft.n / 2}
+        {p.sampler ? 'Rectangular DFT · ideal samples' : p.window} · hop {r.fft.n / 2}
       </p>
       <div class="reading">
         <Generators />
@@ -1053,7 +1076,7 @@ export function Maths() {
       <h3>Live equations</h3>
       <small>
         Generator time t = n/{fs} s · angles in radians
-        {p.sampler ? ' · teaching sampler (visual only)' : ''}
+        {p.sampler ? ' · ideal teaching samples (visual only)' : ''}
       </small>
       {(['a', 'b'] as const).map((c) => (
         <div class={`reading maths-${c}`} key={c}>

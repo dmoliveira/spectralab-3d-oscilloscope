@@ -29,6 +29,19 @@ describe('Visual maths', () => {
     expect(simulate(p, 1, p.sampler).a[0]).toBeCloseTo(-0.2)
   })
 
+  it('describes the effective teaching waveform and restores the regular correction label on exit', () => {
+    const p = initial()
+    p.a.shape = 'Triangle'
+    p.a.hz = 750
+    const formula = () => sourceEquation(p, 'a', p.sampler || 48000).join(' ')
+    expect(formula()).toContain('Edge correction')
+    p.sampler = 1000
+    expect(formula()).not.toContain('Edge correction')
+    expect(formula()).toContain('A = 0.4')
+    p.sampler = 0
+    expect(formula()).toContain('Edge correction')
+  })
+
   it('distinguishes a sweep, noise and an inactive channel from fixed-frequency waves', () => {
     const p = initial()
     p.a.shape = 'Chirp'

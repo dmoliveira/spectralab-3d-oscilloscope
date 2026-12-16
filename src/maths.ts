@@ -1,4 +1,4 @@
-import { tau, terms } from './dsp/engine'
+import { idealSampling, tau, terms } from './dsp/engine'
 import { type Channel, initial, type Patch, round, type Source, time } from './state'
 
 type Settings = Omit<Partial<Patch>, 'a' | 'b'> & { a: Partial<Source>; b?: Partial<Source> }
@@ -135,10 +135,11 @@ export function sourceEquation(p: Patch, channel: Channel, fs: number): string[]
     default: {
       const u = `u = (${s.hz}t${s.phase % 360 ? ` + ${s.phase}/360` : ''}) mod 1`
       const wave = s.shape === 'Saw' ? '(2u − 1)' : s.shape === 'Triangle' ? '(1 − 4|u − ½|)' : 'q(u)'
-      const lines = [signal(wave, !p.ideal), u]
+      const corrected = !idealSampling(p)
+      const lines = [signal(wave, corrected), u]
       if (s.shape === 'Pulse' || s.shape === 'Square')
         lines.push(`q = +1 for u < ${s.shape === 'Pulse' ? s.duty : 50}%, else −1`)
-      if (!p.ideal) lines.push('Edge correction applied to samples')
+      if (corrected) lines.push('Edge correction applied to samples')
       return [...lines, period]
     }
   }
