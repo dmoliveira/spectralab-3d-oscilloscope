@@ -1,6 +1,10 @@
 import type { Patch } from '../state'
 import { tau } from './engine'
 
+// Interpolated crossings can wander by a fraction of a sample even for a
+// pure sine near Nyquist. Allow 2% of a cycle with a half-sample floor.
+export const crossingTolerance = (spacing: number) => Math.max(0.5, spacing * 0.02)
+
 export function measure(x: Float32Array, fs: number) {
   let sum = 0,
     sq = 0,
@@ -8,7 +12,9 @@ export function measure(x: Float32Array, fs: number) {
     hi = -Infinity,
     first = -1,
     last = 0,
-    cycles = 0
+    intervals = 0,
+    lower = 0,
+    upper = Infinity
   for (let i = 0; i < x.length; i++) {
     const v = x[i]
     if (!Number.isFinite(v)) throw Error('Invalid sample')
@@ -20,11 +26,24 @@ export function measure(x: Float32Array, fs: number) {
   const mean = sum / x.length
   for (let i = 1; i < x.length; i++) {
     if (x[i - 1] < mean && x[i] >= mean) {
-      last = i - 1 + (mean - x[i - 1]) / (x[i] - x[i - 1])
-      if (first < 0) first = last
-      else cycles++
+      const at = i - 1 + (mean - x[i - 1]) / (x[i] - x[i - 1])
+      if (first < 0) first = at
+      else {
+        intervals++
+        // A single spacing must explain both adjacent gaps and all elapsed
+        // times from the first crossing. The latter catches gradual drift.
+        // Intersect the allowed ranges without retaining a list of crossings.
+        const gap = at - last
+        const spacing = (at - first) / intervals
+        const tolerance = crossingTolerance(spacing)
+        lower = Math.max(lower, gap - tolerance, spacing - tolerance / intervals)
+        upper = Math.min(upper, gap + tolerance, spacing + tolerance / intervals)
+      }
+      last = at
     }
   }
+  const hz = intervals && hi - lo > 1e-6 ? (fs * intervals) / (last - first) : null
+  const spacing = hz ? fs / hz : 0
   return {
     mean,
     lo,
@@ -33,7 +52,9 @@ export function measure(x: Float32Array, fs: number) {
     ac: Math.sqrt(Math.max(0, sq / x.length - mean * mean)),
     pp: hi - lo,
     peak: Math.max(Math.abs(lo), Math.abs(hi)),
-    hz: cycles && hi - lo > 1e-6 ? (fs * cycles) / (last - first) : null,
+    hz,
+    intervals,
+    period: hz && intervals >= 3 && spacing >= lower && spacing <= upper ? 1 / hz : null,
     seconds: x.length / fs,
   }
 }

@@ -1,5 +1,6 @@
 import { clamp, round } from './state'
 import type { Reading } from './lessons'
+import { crossingTolerance } from './dsp/analysis'
 
 export const snaps = ['Free', 'Sample', 'Peak', 'Trough', 'Zero crossing'] as const
 export type Snap = (typeof snaps)[number]
@@ -58,18 +59,44 @@ export function cursorReadings(marks: number[], r: Trace) {
   }
 }
 
-// Place both cursors on real crossings inside the visible record. Never
-// extrapolate across the display edge from the generator's nominal frequency.
+export function cursorWarning(dt: number, { fs, stats }: Pick<Reading, 'fs' | 'stats'>) {
+  const density = stats.period && stats.period * fs
+  if (density && density < 8)
+    return `Only ${round(density, 2)} samples/cycle. Interpolation can bias a single cycle. Prefer the multi-cycle estimate.`
+  const gap = Math.abs(dt) * fs
+  if (gap && gap < 8)
+    return 'Δt spans fewer than eight sample intervals. Small cursor shifts can change 1/Δt substantially.'
+}
+
+// The wider measurement record supplies confidence for short sweeps. The
+// displayed trace may be older, so check it too and only use visible points.
 export function periodMarks(r: Trace & Pick<Reading, 'stats'>, span: number) {
   const x = r.data.result,
-    { hz, mean, pp } = r.stats
-  if (pp <= 1e-6) return
-  let last: number | undefined
+    { period, mean } = r.stats
+  if (!period) return
+  const spacing = period * r.fs
+  const tolerance = crossingTolerance(spacing)
+  let first = -1,
+    last = 0,
+    intervals = 0,
+    best = Infinity
+  let pair: number[] | undefined
   for (let i = 1; i < x.length; i++) {
     if (x[i - 1] >= mean || x[i] < mean) continue
-    const t = (i - 1 + (mean - x[i - 1]) / (x[i] - x[i - 1]) - r.offset) / r.fs
-    if (t < 0 || t > span) continue
-    if (last !== undefined && (!hz || Math.abs((t - last) * hz - 1) < 0.03)) return [last, t]
-    last = t
+    const at = i - 1 + (mean - x[i - 1]) / (x[i] - x[i - 1]) - r.offset
+    if (at < 0 || at > span * r.fs) continue
+    if (first < 0) first = at
+    else {
+      intervals++
+      const error = Math.abs(at - last - spacing)
+      // The two records have independently interpolated endpoints.
+      if (error > tolerance || Math.abs(at - first - intervals * spacing) > 2 * tolerance) return
+      if (error < best) {
+        best = error
+        pair = [last / r.fs, at / r.fs]
+      }
+    }
+    last = at
   }
+  return pair
 }
