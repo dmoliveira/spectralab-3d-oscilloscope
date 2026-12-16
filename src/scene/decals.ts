@@ -13,7 +13,6 @@ import { dragTo, margin, printBox, wrap, type Point } from './wrap'
 
 type Editor = {
   selected: number
-  placing: boolean
   frame: HTMLElement | null
   change: (index: number, p?: Placement) => void
 }
@@ -73,7 +72,7 @@ export class Decals {
     if (current) current.mesh.renderOrder = 100
   }
   get placing() {
-    return this.editor?.placing && this.editor.selected >= 0
+    return (this.editor?.selected ?? -1) >= 0
   }
   position(camera: T.Camera, width: number, height: number) {
     const editor = this.editor
@@ -161,14 +160,14 @@ export class Decals {
     return true
   }
   begin(ray: T.Raycaster, control: boolean) {
+    if (!this.editor) return
     const clicked = this.pick(ray, control)
-    if (clicked < 0 && control && !this.placing) return
-    const index = clicked < 0 ? (this.editor?.selected ?? -1) : clicked
+    const index = clicked < 0 ? this.editor.selected : clicked
     const layer = this.layers[index]
     if (!layer) return
     const from = this.locate(ray)
     const { p } = layer
-    if (clicked >= 0 && clicked !== this.editor?.selected) this.editor?.change(clicked)
+    if (clicked >= 0 && clicked !== this.editor.selected) this.editor.change(clicked)
     let next = p
     return {
       move:
@@ -189,7 +188,7 @@ export class Decals {
         if (clicked >= 0) {
           if (next !== p) this.editor.change(index, next)
         } else if (!moved) {
-          if (from && this.placing) this.editor.change(index, positionSticker({ ...p, ...from }))
+          if (from) this.editor.change(index, positionSticker({ ...p, ...from }))
           else this.editor.change(-1)
         }
       },

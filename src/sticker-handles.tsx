@@ -19,7 +19,6 @@ export function StickerHandles({ bench }: { bench: Bench }) {
   const dragged = useRef(false)
   const index = m.sticker
   const print = m.look.stickers[index]
-  const placing = m.panel === 'Customise'
 
   function finish(cancel: boolean) {
     if (!drag.current) return
@@ -37,18 +36,17 @@ export function StickerHandles({ bench }: { bench: Bench }) {
       m.refresh()
     } else m.editSticker(index, draft)
   }
+  useLayoutEffect(() => () => bench.endStickerEdit(), [bench])
   useLayoutEffect(() => {
-    bench.decals.edit({ selected: index, placing, frame: frame.current, change: (i, p) => m.editSticker(i, p) })
+    bench.decals.edit({ selected: index, frame: frame.current, change: (i, p) => m.editSticker(i, p) })
     bench.render()
     const cancel = () => finish(true)
     window.addEventListener('blur', cancel)
     return () => {
       window.removeEventListener('blur', cancel)
       cancel()
-      bench.decals.edit()
-      bench.render()
     }
-  }, [bench, index, placing])
+  }, [bench, index])
 
   if (!print) return null
   const cancelPointer = (e: PointerEvent) => {

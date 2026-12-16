@@ -240,7 +240,7 @@ function StickerBook() {
             <small>
               {current
                 ? 'Drag the sticker to move it. Drag the round arrow to rotate or the diagonal arrow to resize. The red bin removes it.'
-                : 'Click a sticker on the case to edit it, or select it here. Drag the bare case to orbit.'}
+                : 'Click a sticker on the case or select it here. Close Customise to lock the stickers and use the controls.'}
             </small>
           )}
         </div>

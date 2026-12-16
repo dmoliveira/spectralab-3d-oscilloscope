@@ -285,11 +285,12 @@ function App() {
   m.refresh = () => update(undefined)
   const flat = m.expanded || m.fallback || m.mobile
   const learning = m.panel === 'Learn'
+  const customising = m.panel === 'Customise'
   return (
     <>
       <Header />
       <main
-        class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''} ${m.expanded ? 'expanded' : m.panel === 'Customise' || learning ? 'styling' : ''}`}
+        class={`${m.panel ? 'drawer' : ''} ${m.fallback ? 'fallback' : ''} ${m.expanded ? 'expanded' : customising || learning ? 'styling' : ''}`}
       >
         <div class="workspace" data-room={m.look.room}>
           <Bar />
@@ -304,7 +305,7 @@ function App() {
                   : 'Orbitable SpectraLab OS-8800. Use Controls for keyboard operation.'
               }
             />
-            {m.bench && !m.expanded && !m.fallback && !learning && !!m.look.stickers.length && (
+            {customising && m.bench && !m.expanded && !m.fallback && !!m.look.stickers.length && (
               <StickerHandles bench={m.bench} />
             )}
           </div>
@@ -357,7 +358,7 @@ function App() {
               {m.expanded
                 ? 'W · Return to bench   /   I · Inspect   /   F · FFT settings'
                 : !m.fallback &&
-                  (m.sticker >= 0 ? (
+                  (customising && m.sticker >= 0 ? (
                     <>
                       <Mouse /> On sticker <b>·</b> Drag to move <b>·</b> Scroll to resize <b>·</b>
                       <kbd>Shift</kbd> + scroll to rotate

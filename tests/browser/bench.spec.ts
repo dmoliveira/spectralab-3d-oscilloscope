@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { original } from '../../src/appearance'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -288,7 +289,65 @@ test('stickers cross a visible edge by dragging and stay individually editable a
   await expect(button(page, 'Enable audio')).toBeVisible()
 })
 
-test('clicking a saved sticker exposes mouse handles without moving the bench or opening the drawer', async ({
+test('outside Customise a sticker leaves the printed readout, knob and camera interactive', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 reference')
+  // Centre the print on A's frequency readout, extending behind the adjacent knob.
+  const sticker = { design: 'Orbit', side: 'Front', x: -111, y: 75, size: 136, angle: 0 }
+  await page.addInitScript((look) => localStorage.setItem('bench-1', JSON.stringify(look)), {
+    ...original,
+    stickers: [sticker],
+  })
+  await page.goto('./?diagnostics=1')
+  const canvas = page.locator('#bench')
+  const frame = page.locator('.sticker-frame')
+  const targets = () =>
+    canvas.evaluate((el) => {
+      type Part = { x: number; y: number; camera: number[] }
+      const part = (el as HTMLCanvasElement & { inspectPart?: (id: string) => Part }).inspectPart
+      const dial = part?.('a.hz')
+      const peak = part?.('a.peak')
+      if (dial && peak) return { dial, x: (dial.x + peak.x) / 2, y: dial.y }
+    })
+  await expect.poll(targets).toBeTruthy()
+  await page.keyboard.press('1')
+  await expect.poll(async () => (await targets())?.dial.camera[0]).toBeCloseTo(0)
+  const front = await targets()
+  if (!front) throw Error('Missing front panel')
+  await page.mouse.dblclick(front.x, front.y)
+  await expect(frame).toHaveCount(0)
+  const frequency = page.getByLabel('A Frequency exact')
+  await expect(frequency).toBeFocused()
+  const open = await targets()
+  if (!open) throw Error('Missing channel A')
+  await page.mouse.move(open.dial.x, open.dial.y)
+  await page.mouse.wheel(0, -100)
+  await expect(frequency).toHaveValue('441')
+
+  await button(page, 'Customise').click()
+  await page.mouse.click(open.x, open.y)
+  await expect(frame).toBeVisible()
+  await page.mouse.down()
+  await page.mouse.move(open.x + 30, open.y)
+  await page.keyboard.press('c')
+  await expect(frame).toHaveCount(0)
+  await expect(canvas).not.toHaveAttribute('title', /resize/)
+  await page.mouse.move(open.x + 50, open.y)
+  await page.mouse.up()
+  await page.mouse.move(open.x, open.y)
+  await expect(canvas).toHaveCSS('cursor', 'grab')
+  await page.mouse.down()
+  await page.mouse.move(open.x + 45, open.y, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => (await targets())?.dial.camera[0]).toBeLessThan(-10)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bench-1') ?? '{}').stickers)).toEqual([
+    sticker,
+  ])
+})
+
+test('Customise lets the mouse edit a saved sticker without moving the bench', async ({
   page,
   browserName,
 }) => {
@@ -298,6 +357,7 @@ test('clicking a saved sticker exposes mouse handles without moving the bench or
   await button(page, 'front sticker: Orbit').click()
   await expect(button(page, 'Resize sticker')).toBeVisible()
   await page.reload()
+  await button(page, 'Customise').click()
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('bench-1') ?? '{}').stickers)
   const [initial] = await saved()
   const canvas = page.locator('#bench')
@@ -319,7 +379,7 @@ test('clicking a saved sticker exposes mouse handles without moving the bench or
   const point = await pick()
   if (!point) throw Error('Missing faceplate')
   await page.mouse.click(point.x, point.y)
-  await expect(page.locator('aside')).toHaveCount(0)
+  await expect(page.getByLabel('Edit sticker', { exact: true })).toHaveValue('0')
   const frame = page.locator('.sticker-frame')
   const c = await centre(frame),
     rotate = await centre(button(page, 'Rotate sticker'))

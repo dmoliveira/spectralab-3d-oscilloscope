@@ -252,6 +252,7 @@ export class Bench {
   panel: T.MeshBasicMaterial
   frontMap: T.Texture
   decals = new Decals(this.scene)
+  endStickerEdit!: () => void
   led = solid('#67ff9b')
   off = new T.Color('#303735')
   state!: View
@@ -715,6 +716,14 @@ export class Bench {
       if (d.tracing && d.id) actions.point(d.id, 0, 0, 'cancel')
       if (canvas.hasPointerCapture(d.pointer)) canvas.releasePointerCapture(d.pointer)
       actions.hover(undefined, 0, 0)
+    }
+    // A keyboard shortcut can close Customise while the canvas owns a drag.
+    this.endStickerEdit = () => {
+      if (drag?.sticker) cancel()
+      this.decals.edit()
+      canvas.removeAttribute('title')
+      if (canvas.style.cursor === 'move' || canvas.style.cursor === 'crosshair') canvas.style.cursor = ''
+      this.render()
     }
     canvas.onpointercancel = canvas.onlostpointercapture = cancel
     window.addEventListener('blur', cancel)
