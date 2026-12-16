@@ -153,6 +153,8 @@ The en-AU and pt-BR runs agreed on 999, 1,000, 144,000 analysis samples and 144,
 
 ## Stepping through a marked trace · v1.0.5 · 16 December 2026
 
+[GitHub Actions](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49725949476) verified and deployed `0ae2193` with 92 unit passes and 84 browser passes (30 platform skips). Six targeted Chromium cases passed on the live site: stepping, capture lifetime, frequency limits, demonstration credit, all eleven labs and alias prediction. Production checks also covered the ten beat settings, downloaded files, seven cached app routes and the offline 360 px touch workflow.
+
 The v1.0.4 review saw the acquisition index advance from 12,143 to 12,144 while the trigger moved from 11,882 to 12,126. The [deterministic replay](../tests/unit/trigger.test.ts) reproduces both numbers: display the sweep at index 11,900, let the worker acquire 243 more samples before it pauses, then step. The stopped worker already has the later trigger. Releasing the marked sweep exposes that trigger, 61 periods later. The visible result samples agree and the cursor gap stays at 4 ms through six steps.
 
 In a separate Chromium run with the 750 Hz example at 1 kHz, Pause followed by marking gave index 1,922 and trigger 1,902. The first step gave 1,923 and 1,906. Marking during acquisition gave 2,307 and 2,222; Step gave 2,308 and 2,290. Both runs stayed in the same epoch, advanced one sample per step and kept the cursors at 1 and 5 ms.

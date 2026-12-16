@@ -13,7 +13,7 @@ In [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.h
 - 🗑️ **Removed:** The default zero in Lab 10’s prediction field. Enter your own prediction before checking the measured peak.
 - 🐛 **Fixed:** Stepping from a pinned trace now shows the one-sample advance without briefly showing an intermediate sweep.
 
-*16 December 2026 · [Compare with v1.0.4](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.4...v1.0.5)*
+*16 December 2026 · [Build `0ae2193`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49725949476) · [Compare with v1.0.4](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.4...v1.0.5)*
 
 ## [v1.0.4](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.4) · Measuring slow beats
 
