@@ -98,6 +98,20 @@ An instrumented headless Chromium spot check at 1 s/div and N = 65,536 saw media
 
 **Changed files.** Acquisition: `src/dsp/{analysis,engine,scope}.ts`, `src/worker.ts`, `src/lessons.ts`. Controls and exports: `src/{axes,cursors,io,lab}.ts`, `src/{controls,meter,panels,workspace}.tsx`. Regressions: `tests/unit/{capture,cursors,measurements,trigger,worker}.test.ts`, `tests/browser/{acquisition,lab}.spec.ts`. Guidance: `README.md`, `PLAN.md`, `public/guide.html`, `docs/engineering.md` and this log.
 
+## Post-update review · 16 December 2026
+
+The review of `f68b3bd` confirmed all five acquisition fixes above. The accompanying `.mjs` was an HTML download, so the new regressions use native TypeScript imports and browser controls based on the written cases.
+
+| Case | Observed result |
+|---|---|
+| White noise, seed 17, 48 kHz, 1 ms/div | The initial raw crossing rate is still 12,236.90 Hz. Inspect shows a mean interval of 81.72 µs and disables automatic marking. Manual cursor entry remains available. |
+| 20 kHz sine at the same rate and timebase, phase 0° | 2.4 samples/cycle. The actual cursor gap is 51.335 µs (19,479.72 Hz). The separate estimate over 1,998 intervals is 20,000.43 Hz. Inspect warns about single-cycle interpolation. |
+| 750 Hz sine, 48 kHz | 64 samples/cycle. Both methods give 750 Hz. |
+| 750 Hz triangle, peak 0.4, phase 0°, 1 kHz teaching sampler | Peak increased from 0.014815 to 0.4 u. Metadata records `configuredIdeal: false` and `effectiveIdeal: true` with the default preference. |
+| 750 Hz sine, 1 and 2 kHz teaching sampler | The measured peaks are 250 and 750 Hz. The guided 700 Hz example gives 300 and 700 Hz. |
+
+An additional sweep at 48 kHz and 1 ms/div covered 15–20 kHz in 125 Hz steps, phases every 15° and acquisition offsets of 0, 343 and 1,110 samples. All 2,952 frames showed a sparse-sampling warning. Single-cycle errors reached 7.52%; the largest absolute error over multiple cycles was under 1.41 Hz. These are observations for the tested sines, not general accuracy bounds.
+
 ## Boundaries
 
 The 3D instrument is procedural. The displays use Canvas textures; the helix and harmonic stack are adjustable projections, and the history views show display slices. Signal edits restart a deterministic acquisition epoch, with a one-buffer listening crossfade for live replacements. WAV is float32 only. Saved captures retain raw samples for export, while reopening a patch starts a new run. The worklet consumes Worker-generated samples rather than taking over synthesis. A stalled Worker can interrupt audio.

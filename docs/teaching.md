@@ -23,7 +23,8 @@
 ### Questions that expose common mistakes
 
 - **“The sum is flat. Did we turn it off?”** Inspect both traces and the raw A/B columns. Muting changes only the speaker. Ask for a trial with B disabled, then restore it.
-- **“Two zero crossings make one period.”** Check the direction. If the second crossing is falling, the learner has probably measured half a cycle.
+- **“Two zero crossings make one period.”** Check the direction. If the second crossing is falling, the learner may have measured half a cycle. Then try white noise: even two rising crossings give only an interval. Ask why Inspect needs several consistent intervals to mark a period.
+- **“My 20 kHz sine reads 19.48 kHz.”** At 48 kHz and 1 ms/div, use **Mark one period**. Compare `1/Δt` with the multi-cycle `N/Δt`. Ask how 2.4 samples per cycle affects the interpolated crossings. Repeat at 750 Hz, with 64 samples per cycle.
 - **“The reading says 439.45, so the source drifted.”** Ask for the observation duration and bin width. Use a tone that lands on a bin, then change only FFT length.
 - **“A 2 Hz pulse means a 2 Hz spectral peak.”** Ask for a direct projection at 2 Hz. Repeat with multiplication. [Worked measurement](experiments.md#2-beat-rate-or-a-new-spectral-line).
 - **“Every bigger trace is a louder signal.”** Change Units / div and compare before/after CSV values or RMS. Identify which control is a viewing scale.
