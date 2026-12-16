@@ -194,6 +194,106 @@
 .print-position[open] summary::after {
   content: "−";
 }
+.sticker-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  z-index: 2;
+  pointer-events: none;
+  border: 1.5px dashed #fffc;
+  box-shadow:
+    0 0 0 1px #16161673,
+    inset 0 0 0 1px #16161673;
+  border-radius: 8px;
+}
+.sticker-frame button {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%) rotate(calc(-1 * var(--turn, 0deg)));
+  border-radius: 50%;
+  background: #1a1d20;
+  color: white;
+  border: 1.5px solid #fff;
+  box-shadow: 0 2px 8px #0006;
+}
+.sticker-frame svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+  pointer-events: none;
+}
+.sticker-frame .turn {
+  left: 0;
+  top: 0;
+  cursor: grab;
+}
+.sticker-frame .turn:active {
+  cursor: grabbing;
+}
+.sticker-frame .scale {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.sticker-frame .discard {
+  left: 100%;
+  top: 0;
+  background: #b4382a;
+}
+.sticker-frame .finish {
+  left: 0;
+  top: 100%;
+  background: #14634f;
+}
+.sticker-frame button:is(:hover, :focus-visible, :active) {
+  background: var(--orange);
+  color: #151719;
+  z-index: 1;
+}
+.sticker-frame .discard:hover {
+  background: #eb4934;
+  color: white;
+}
+.sticker-frame button:is(:hover, :focus-visible, :active)::after {
+  content: attr(data-tip);
+  position: absolute;
+  width: max-content;
+  bottom: calc(100% + 6px);
+  left: 0;
+  border: 1px solid #ffffff42;
+  border-radius: 6px;
+  background: #111518;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: white;
+  pointer-events: none;
+  box-shadow: 0 2px 8px #0005;
+}
+.sticker-frame button:is(.scale, .discard)::after {
+  right: 0;
+  left: auto;
+}
+.sticker-frame button:is(.scale, .finish)::after {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+.sticker-frame[data-drag="rotate"] button:not(.turn),
+.sticker-frame[data-drag="resize"] button:not(.scale) {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  .sticker-frame button {
+    width: 40px;
+    height: 40px;
+  }
+}
 .badges.portraits {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

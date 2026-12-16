@@ -43,6 +43,15 @@ const placement = z
   .refine(({ side, x, y }) => Math.abs(x) <= bounds(side).w && Math.abs(y) <= bounds(side).h)
 export type Placement = z.infer<typeof placement>
 
+export function transformSticker(p: Placement, key: 'size' | 'angle', value: number): Placement {
+  const n = Math.round(value)
+  return key === 'size' ? { ...p, size: clamp(n, minSize, maxSize) } : { ...p, angle: ((n + 540) % 360) - 180 }
+}
+
+export function stepSticker(p: Placement, key: 'size' | 'angle', direction: number) {
+  return transformSticker(p, key, p[key] + direction * (key === 'size' ? 8 : 15))
+}
+
 export function positionSticker(p: Placement): Placement {
   const { w, h } = bounds(p.side)
   let x = clamp(Math.round(p.x), -w, w)

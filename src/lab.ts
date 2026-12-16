@@ -23,7 +23,7 @@ import { Displays, type View } from './displays'
 import type { Bench, Camera } from './scene/bench'
 import { AudioMonitor } from './audio/listen'
 import { Foley } from './audio/foley'
-import { finishesByName, isPortrait, readAppearance, type Appearance } from './appearance'
+import { finishesByName, isPortrait, readAppearance, type Appearance, type Placement } from './appearance'
 import { loadPortraits } from './stickers'
 import { shortcut } from './commands'
 import type { Part } from './parts'
@@ -48,6 +48,7 @@ export type Screen = 'scope' | 'spectrum' | 'split'
 export class Lab {
   p = initial()
   look = readAppearance()
+  sticker = -1
   fx = { ...display, noise: this.look.noise }
   reduced = matchMedia('(prefers-reduced-motion: reduce)')
   power = true
@@ -373,6 +374,7 @@ export class Lab {
   customise(next: Partial<Appearance>) {
     if (next.meter) this.intro = false
     this.look = { ...this.look, ...next }
+    if (!this.look.stickers[this.sticker]) this.sticker = -1
     this.applyPreferences()
     this.paint()
     try {
@@ -380,6 +382,19 @@ export class Lab {
     } catch {
       this.notice('Preferences apply for this visit only.')
     }
+  }
+  editSticker(index: number, print?: Placement) {
+    this.sticker = index
+    const list = this.look.stickers
+    if (print && list[index] !== print) {
+      this.customise({ stickers: list.map((item, i) => (i === index ? print : item)) })
+    } else this.refresh()
+  }
+  removeSticker() {
+    const index = this.sticker
+    if (index < 0) return
+    this.sticker = -1
+    this.customise({ stickers: this.look.stickers.filter((_, i) => i !== index) })
   }
   async toggleSounds() {
     if (this.foley.enabled) this.foley.disable()
@@ -485,6 +500,7 @@ export class Lab {
     }
     this.hover = undefined
     this.panel = panel
+    if (panel !== 'Customise') this.sticker = -1
     this.cameraMenu = false
     if (panel) this.intro = false
     if (panel !== 'Controls') this.selected = undefined
@@ -527,6 +543,7 @@ export class Lab {
   }
   arrange(layout: typeof this.layout, screen: Screen = 'split') {
     if (this.panel === 'Learn') this.closePanel()
+    if (layout !== 'Bench') this.sticker = -1
     this.preview()
     this.cameraMenu = false
     const switching = this.layout !== layout
@@ -852,6 +869,7 @@ export class Lab {
     this.beforeLearn = undefined
     this.part = undefined
     this.panel = this.lab ? 'Experiment' : undefined
+    this.sticker = -1
     if (this.layout === 'Learning' && this.lab) this.screen = 'split'
     else this.move('Bench view')
     this.tab = id === 7 ? 'Spectrum' : 'Scope'
@@ -1007,7 +1025,8 @@ export class Lab {
       if (this.cameraMenu) {
         this.cameraMenu = false
         this.refresh()
-      } else if (this.panel === 'Learn') this.closePanel()
+      } else if (this.sticker >= 0) this.editSticker(-1)
+      else if (this.panel === 'Learn') this.closePanel()
       else if (this.expanded) {
         if (this.panel) this.closePanel()
         else this.arrange('Bench')

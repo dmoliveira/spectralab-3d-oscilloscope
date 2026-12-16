@@ -37,6 +37,7 @@ import { Drawer, repo, support } from './panels'
 import { cameras } from './commands'
 import { Shortcuts } from './shortcuts'
 import { Meter } from './meter'
+import { StickerHandles } from './sticker-handles'
 import { Tabs } from './controls'
 import { learnEvents, Tooltip } from './learn'
 import { LayoutBar, Readings, screenEvents, SignalNote } from './workspace'
@@ -303,6 +304,9 @@ function App() {
                   : 'Orbitable SpectraLab OS-8800. Use Controls for keyboard operation.'
               }
             />
+            {m.bench && !m.expanded && !m.fallback && !learning && !!m.look.stickers.length && (
+              <StickerHandles bench={m.bench} />
+            )}
           </div>
           <SignalNote />
           <div
@@ -352,7 +356,13 @@ function App() {
             <div>
               {m.expanded
                 ? 'W · Return to bench   /   I · Inspect   /   F · FFT settings'
-                : !m.fallback && (
+                : !m.fallback &&
+                  (m.sticker >= 0 ? (
+                    <>
+                      <Mouse /> On sticker <b>·</b> Drag to move <b>·</b> Scroll to resize <b>·</b>
+                      <kbd>Shift</kbd> + scroll to rotate
+                    </>
+                  ) : (
                     <>
                       <Mouse /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b>{' '}
                       {learning ? 'Click a part to learn' : 'Shift-drag for fine adjustment'} <b>·</b>
@@ -360,7 +370,7 @@ function App() {
                         <kbd>R</kbd> Recentre
                       </button>
                     </>
-                  )}
+                  ))}
             </div>
             <span class="release" title="SpectraLab version and build">
               v{version} <span>· {document.documentElement.dataset.build ?? 'dev'}</span>

@@ -13,13 +13,13 @@ import {
   positionSticker,
   rooms,
   sides,
+  stepSticker,
   stickerLimit,
   type Finish,
   type Placement,
   type Side,
   type Sticker,
 } from './appearance'
-import { clamp } from './state'
 import { loadPortraits, printSticker } from './stickers'
 import { lab as m } from './lab'
 import { Meter } from './meter'
@@ -65,11 +65,7 @@ function StickerTools({ print, change }: { print: Placement; change: (p: Placeme
       {(['size', 'angle'] as const).map((key) => {
         const size = key === 'size'
         const value = print[key]
-        const step = (delta: number) =>
-          adjust(
-            key,
-            size ? clamp(value + delta * 8, minSize, maxSize) : ((value + delta * 15 + 540) % 360) - 180,
-          )
+        const step = (delta: number) => change(stepSticker(print, key, delta))
         return (
           <div class="print-slider" key={key}>
             <label for={`print-${key}`}>
@@ -149,33 +145,13 @@ function StickerBook() {
   const bench = m.expanded || m.fallback ? undefined : m.bench
   const side = (m.customCamera && bench ? bench.facing() : sides.find((s) => s === m.camera)) ?? 'Front'
   const prints = m.look.stickers
-  const [selected, select] = useState(-1)
-  const current = prints[selected]
+  const selected = m.sticker
+  const current = bench?.decals.draft(selected) ?? prints[selected]
   const latest = prints.findLast((p) => p.side === side)
   const [ready, setReady] = useState(() => !!printSticker(portraits[0]))
   useLayoutEffect(() => {
-    if (location.pathname.endsWith('/stickers.html')) showStickers()
-  }, [])
-  const change = (index: number, p: Placement) => {
-    const list = m.look.stickers
-    if (list[index] !== p) m.customise({ stickers: list.map((item, i) => (i === index ? p : item)) })
-    if (selected !== index) {
-      select(index)
-      showStickers()
-    }
-  }
-  useLayoutEffect(() => {
-    if (!current && selected !== -1) select(-1)
-    bench?.decals.edit({ selected, change })
-    bench?.render()
-  }, [bench, selected, prints.length])
-  useLayoutEffect(
-    () => () => {
-      bench?.decals.edit()
-      bench?.render()
-    },
-    [bench],
-  )
+    if (selected >= 0 || location.pathname.endsWith('/stickers.html')) showStickers()
+  }, [selected])
   useEffect(() => {
     if (!ready)
       void loadPortraits().then(
@@ -192,7 +168,7 @@ function StickerBook() {
         aria-label={`${side.toLowerCase()} sticker: ${id}`}
         title={`Add ${id} to ${side}`}
         disabled={loading || full}
-        aria-pressed={(current?.side === side ? current : latest)?.design === id}
+        aria-pressed={(current ?? latest)?.design === id}
         onClick={() => {
           if (
             m.expanded ||
@@ -201,8 +177,7 @@ function StickerBook() {
           )
             m.move(side)
           m.customise({ stickers: [...prints, place(id, side, prints)] })
-          select(prints.length)
-          showStickers()
+          m.editSticker(prints.length)
         }}
       >
         {!loading && <Badge id={id} />}
@@ -223,7 +198,7 @@ function StickerBook() {
           </small>
         </b>
         {current && (
-          <button class="link" onClick={() => select(-1)}>
+          <button class="link" onClick={() => m.editSticker(-1)}>
             <Check /> Done
           </button>
         )}
@@ -243,7 +218,7 @@ function StickerBook() {
               value={selected}
               onChange={(e) => {
                 const i = Number(e.currentTarget.value)
-                select(i)
+                m.editSticker(i)
                 if (prints[i]) m.move(prints[i].side)
               }}
             >
@@ -255,23 +230,17 @@ function StickerBook() {
               ))}
             </select>
             {current && (
-              <button
-                onClick={() => {
-                  m.customise({ stickers: prints.filter((_, i) => i !== selected) })
-                  select(-1)
-                }}
-              >
+              <button onClick={() => m.removeSticker()}>
                 <Trash2 /> Remove
               </button>
             )}
           </div>
-          {current && <StickerTools print={current} change={(p) => change(selected, p)} />}
+          {current && <StickerTools print={current} change={(p) => m.editSticker(selected, p)} />}
           {!m.fallback && (
             <small>
               {current
-                ? 'Drag the sticker or tap the case to move it. Place it near an edge to wrap it.'
-                : 'Select a sticker here or drag it on the case.'}{' '}
-              Drag the bare case to orbit.
+                ? 'Drag the sticker to move it. Drag the round arrow to rotate or the diagonal arrow to resize. The red bin removes it.'
+                : 'Click a sticker on the case to edit it, or select it here. Drag the bare case to orbit.'}
             </small>
           )}
         </div>

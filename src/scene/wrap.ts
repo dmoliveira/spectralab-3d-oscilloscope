@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, MathUtils, Vector3 } from 'three'
+import { BufferGeometry, Float32BufferAttribute, MathUtils, Vector3, type Camera } from 'three'
 import { bounds, sides, type Placement, type Side } from '../appearance'
 
 export type Point = Pick<Placement, 'side' | 'x' | 'y'>
@@ -77,6 +77,47 @@ function skin(v: Vector3) {
     smoothstep(-z, 166, 180) *
     (5.3 - rim * 5 - 3.5 * Math.max(smoothstep(x, 286, 294), smoothstep(y, 146, 154)))
   return out
+}
+
+// Keep the handles screen-sized even on a narrow or foreshortened face.
+// A folded piece can still be visible after its anchor goes around the back.
+export function printBox(p: Placement, camera: Camera, width: number, height: number) {
+  let left = width,
+    right = 0,
+    top = height,
+    bottom = 0
+  const radius = p.size / 2
+  for (const side of sides) {
+    const basis = frame(side)
+    if (basis.normal.dot(camera.position) <= basis.depth) continue
+    const centre = onSide(p, side)
+    if (!centre) continue
+    const x0 = Math.max(-basis.w, centre.x - radius),
+      x1 = Math.min(basis.w, centre.x + radius)
+    const y0 = Math.max(-basis.h, centre.y - radius),
+      y1 = Math.min(basis.h, centre.y + radius)
+    if (x1 <= x0 || y1 <= y0) continue
+    for (const x of [x0, x1]) {
+      for (const y of [y0, y1]) {
+        const v = skin(point(basis, x, y)).project(camera)
+        const u = ((1 + v.x) * width) / 2,
+          t = ((1 - v.y) * height) / 2
+        left = Math.min(left, u)
+        right = Math.max(right, u)
+        top = Math.min(top, t)
+        bottom = Math.max(bottom, t)
+      }
+    }
+  }
+  if (right <= left || bottom <= top || width < 104 || height < 104) return
+  const w = MathUtils.clamp(right - left + 18, 64, width - 40)
+  const h = MathUtils.clamp(bottom - top + 18, 64, height - 40)
+  return {
+    x: MathUtils.clamp((left + right - w) / 2, 20, width - w - 20),
+    y: MathUtils.clamp((top + bottom - h) / 2, 20, height - h - 20),
+    w,
+    h,
+  }
 }
 
 // Only bends need extra vertices. The centre of each flat panel is a quad.

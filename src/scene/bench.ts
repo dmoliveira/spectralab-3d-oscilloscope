@@ -388,6 +388,7 @@ export class Bench {
       cam.lookAt(this.target)
       cam.updateProjectionMatrix()
       this.renderer.render(this.scene, cam)
+      this.decals.position(cam, this.width, this.height)
     })
   }
   update(v: View) {
@@ -580,7 +581,7 @@ export class Bench {
       clearTimeout(focusTimer)
       ++this.motion
       const hit = this.pick(e),
-        sticker = this.decals.begin(this.ray),
+        sticker = this.decals.begin(this.ray, !!hit.id),
         { u, v } = hit,
         id = sticker ? undefined : hit.id,
         learning = this.state.learning,
@@ -609,8 +610,10 @@ export class Bench {
     canvas.onpointermove = (e) => {
       if (!drag) {
         const { id } = this.pick(e)
-        const overPrint = this.decals.pick(this.ray) >= 0
-        if (overPrint || this.decals.active) {
+        const overPrint = this.decals.pick(this.ray, !!id) >= 0
+        const tip = overPrint ? 'Click to resize, rotate or remove · Drag to move' : ''
+        if (canvas.title !== tip) canvas.title = tip
+        if (overPrint || this.decals.placing) {
           canvas.style.cursor = overPrint ? 'move' : 'crosshair'
           actions.hover(undefined, 0, 0)
           return
@@ -725,7 +728,7 @@ export class Bench {
       clearTimeout(focusTimer)
       if (this.state.learning) return
       const { id } = this.pick(e)
-      if (this.decals.active || this.decals.pick(this.ray) >= 0) return
+      if (this.decals.placing || this.decals.pick(this.ray, !!id) >= 0) return
       if (id === 'scope' || id === 'spectrum') actions.expand(id)
       if (!id) {
         const printed = this.pick(e, true).id
@@ -741,7 +744,13 @@ export class Bench {
     canvas.onwheel = (e) => {
       e.preventDefault()
       const { id } = this.pick(e)
-      if (!drag && !this.state.learning && !this.decals.active && id && isKnob(id)) {
+      if (
+        !drag &&
+        (!id || this.decals.placing) &&
+        this.decals.wheel(this.ray, e.deltaY || e.deltaX, e.shiftKey)
+      )
+        return
+      if (!drag && !this.state.learning && !this.decals.placing && id && isKnob(id)) {
         actions.nudge(id, -Math.sign(e.deltaY) * (e.shiftKey && id.endsWith('.hz') ? 0.1 : 1))
         actions.hover(id, e.clientX, e.clientY)
         return
