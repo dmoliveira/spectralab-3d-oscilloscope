@@ -1,5 +1,7 @@
 # SpectraLab OS-8800 · introductory release
 
+See the [release notes](../CHANGELOG.md) for a short summary of each version. This log records the measurements and browser checks behind them.
+
 **Initial release revision:** `f1311aa` · tree `0cbdfed`. The project is a static laboratory. The first ten experiments plus the optional notch exercise have working presets, measurement checks and debriefs. See [the backlog](../PLAN.md) for later milestones.
 
 ## Verified publication

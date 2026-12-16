@@ -84,7 +84,7 @@ Click the power rocker or press `P` to watch the tubes warm up and fade. Switch 
 
 [![Rotate, remove, finish and resize controls around a sticker folded over the top edge](docs/images/customise.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html)
 
-**Updates:** The footer shows the project version beside the GitHub link. The build ID appears there on wider screens and in Guide. If **Update ready** appears, choose **Reload** to switch versions or **Later** to finish your experiment. Your saved snapshots and bench preferences stay on this device.
+**Updates:** Check the version in the footer and [read the release notes](CHANGELOG.md). The build ID appears on wider screens and in Guide. If **Update ready** appears, choose **Reload** to switch versions or **Later** to finish your experiment. Your saved snapshots and bench preferences stay on this device.
 
 ## 📐 Reproduce the analysis
 

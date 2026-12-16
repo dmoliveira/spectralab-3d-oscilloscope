@@ -1,0 +1,65 @@
+# 🎛️ SpectraLab release notes
+
+[Open the lab](https://dmoliveira.github.io/spectralab-3d-oscilloscope/) · [GitHub Releases](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases) · [Verification notes](docs/release.md)
+
+Dates refer to the original GitHub Pages deployments (UTC). Each tag points to the last published build of that version.
+
+## [v1.0.3](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.3) · Meet the maker
+
+Press `6` for the [rear view](https://github.com/dmoliveira/spectralab-3d-oscilloscope/blob/v1.0.3/docs/images/rear.webp). Look for the gold signature below the serial number.
+
+- ✨ **Added:** Click or tap **[by DMOliveira ↗](https://github.com/dmoliveira)** to open the maker’s GitHub profile in a new tab. Keyboard users can follow the same link in **Guide**.
+- 🔄 **Changed:** The rear plate now uses the maker’s GitHub handle. The link stays inactive during camera drags and in **Learn** or **Customise**.
+- 🗑️ **Removed:** None.
+- 🐛 **Fixed:** None.
+
+*16 December 2026 · [Build `50db84b`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49705790355) · [Compare with v1.0.2](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.2...v1.0.3)*
+
+## [v1.0.2](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.2) · Measuring a full cycle
+
+A waveform can rise through its mean twice in one cycle. **Inspect** now checks when the whole pattern repeats.
+
+- ✨ **Added:** Labels for fitted estimates and a warning that step edges can fall between samples.
+- 🔄 **Changed:** Frequency estimates use complete cycles, even on short teaching recordings. Cursors still report the exact gap between marks.
+- 🗑️ **Removed:** The requirement to place automatic cursors on consecutive rising crossings.
+- 🐛 **Fixed:** Mixing a 1,000 Hz sine with a quieter 500 Hz sine now gives **2 ms (500 Hz)**. Inspect also recognises steady square and pulse waves despite one-sample differences in edge timing.
+
+*16 December 2026 · [Build `f3df11c`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49700168013) · [Compare with v1.0.1](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.1...v1.0.2)*
+
+## [v1.0.1](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.1) · Stickers stay put
+
+You can turn a dial or rotate the case without accidentally moving a sticker.
+
+- ✨ **Added:** Instructions in the learner guide for locking stickers and using the controls beneath them.
+- 🔄 **Changed:** Open **Customise** (`T`) to move, resize, rotate or delete stickers. Close it to lock them.
+- 🗑️ **Removed:** Sticker handles and editing hints outside **Customise**.
+- 🐛 **Fixed:** Closing the panel mid-drag now cancels the edit and restores the last saved position.
+
+*16 December 2026 · [Build `527dc7c`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49689546842) · [Compare with v1.0.0](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.0...v1.0.1)*
+
+## [v1.0.0](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.0) · A signal lab in your browser
+
+Start with [two 440 Hz tones](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=5). Turn one phase dial and watch the waves cancel. Change one tone to 442 Hz to see two beats per second.
+
+- ✨ **Added:** A 3D dual-channel oscilloscope, signal generators, an FFT spectrum analyser, 11 guided labs and an offline notebook for captures and exports.
+- 🔄 **Changed:** Double-click a screen to expand it in **Analysis**. Press `W` to return to the same camera angle.
+- 🗑️ **Removed:** The two-sticker limit. You can place up to 24 stickers across all six faces.
+- 🐛 **Fixed:** **Single** stops after one new sweep, **Normal** holds the last triggered trace, and cursor readings match the frozen trace.
+
+<details>
+<summary>All eight v1.0.0 deployments</summary>
+
+| Date (UTC) | Build | What shipped |
+|---|---|---|
+| 15 Dec | [`8ed9ad1`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49484166630) | First public bench, guided labs, notebook and offline access. |
+| 15 Dec | [`5e19df6`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49515376606) | Ten Visual maths presets, bench themes, a pocket RMS meter and keyboard shortcuts. |
+| 15 Dec | [`3a24cd8`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49521701236) | Nine illustrated stickers and an option to postpone updates during an experiment. |
+| 15 Dec | [`5eb8835`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49531880881) | Learn mode with explanations for 28 parts and practice controls. |
+| 15 Dec | [`9419023`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49536757537) | Reliable power switching while the screens fade. |
+| 15 Dec | [`d894014`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49540205330) | Analysis workspace, Auto Set, cursor snapping and hidden peak navigation. |
+| 16 Dec | [`f68b3bd`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49678260153) | Trigger and capture fixes, visible trace CSV, six-sided stickers and a version footer. |
+| 16 Dec | [`6e857b0`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49685673635) | Sticker handles, period checks, sparse-sampling warnings and ideal teaching samples. |
+
+</details>
+
+*15–16 December 2026 · [Build `6e857b0`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49685673635) · [First public build](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49484166630)*

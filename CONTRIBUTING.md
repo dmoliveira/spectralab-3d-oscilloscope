@@ -14,6 +14,8 @@ Start with the [README commands](README.md#️-run-locally) and [engineering not
 
 Bump the app version once per release merged into `main`. Use `npm version patch --no-git-tag-version` for fixes, `minor` for new features or `major` for breaking changes. Commit both `package.json` and `package-lock.json` with the release. After deployment, check the footer against the package version and the published commit.
 
+Add a short, plain-English entry to the [release notes](CHANGELOG.md). Start with what the change means for users, then list ✨ **Added**, 🔄 **Changed**, 🗑️ **Removed** and 🐛 **Fixed** in that order. Use “None” for empty categories. Publish the same notes on GitHub against the verified `vX.Y.Z` tag.
+
 Run `npm run format`, then typecheck, lint, tests, build and `npm run test:e2e`. For a rendering change inspect the first view, rear, enlarged main CRT and mobile layout before regenerating the [gallery](docs/assets.md). Summarise reproducible evidence and limitations in the pull request.
 
 After building, run `node scripts/measure.mjs` with full Playwright Chromium installed. It checks for hardware WebGL2 and measures two 60-second orbits, standard lighting first and diffuse-only lighting second. Use `--software` for SwiftShader and `--reverse` to swap the order. Run profiles one at a time and report the renderer, scaled frames and [frame times](docs/release.md#rendering-evidence).
