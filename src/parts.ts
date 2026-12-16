@@ -38,7 +38,7 @@ export function explain(id: Part, lab: Lab): Explanation {
         summary: 'The left screen shows the shape of a signal. In Scope view, time runs to the right.',
         detail: `Read the mint line like a drawing made by a moving pen. Higher means a larger value. Each square across is ${time(p.time)}, so the ten squares show ${time(p.time * 10)} in total.`,
         tryIt:
-          'Choose Scope view. Find two neighbouring crests. The time from one crest to the next is one cycle, also called the period.',
+          'Choose Scope view and solo a sine. The time between neighbouring crests is its period. For a mix, look for the whole pattern to repeat.',
         target: 'Scope',
       }
     case 'spectrum':

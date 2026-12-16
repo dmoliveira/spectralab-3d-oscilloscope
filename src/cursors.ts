@@ -1,6 +1,6 @@
 import { clamp, round } from './state'
 import type { Reading } from './lessons'
-import { crossingTolerance } from './dsp/analysis'
+import { visibleCrossings } from './dsp/period'
 
 export const snaps = ['Free', 'Sample', 'Peak', 'Trough', 'Zero crossing'] as const
 export type Snap = (typeof snaps)[number]
@@ -61,6 +61,10 @@ export function cursorReadings(marks: number[], r: Trace) {
 
 export function cursorWarning(dt: number, { fs, stats }: Pick<Reading, 'fs' | 'stats'>) {
   const density = stats.period && stats.period * fs
+  if (stats.stepped && density) {
+    const sparse = density < 8 ? `Only ${round(density, 2)} samples/cycle. ` : ''
+    return `${sparse}Step edges can fall anywhere between samples (${cursorTime(1 / fs)} apart). A single gap can be off by one sample. Prefer the multi-cycle estimate.`
+  }
   if (density && density < 8)
     return `Only ${round(density, 2)} samples/cycle. Interpolation can bias a single cycle. Prefer the multi-cycle estimate.`
   const gap = Math.abs(dt) * fs
@@ -71,32 +75,19 @@ export function cursorWarning(dt: number, { fs, stats }: Pick<Reading, 'fs' | 's
 // The wider measurement record supplies confidence for short sweeps. The
 // displayed trace may be older, so check it too and only use visible points.
 export function periodMarks(r: Trace & Pick<Reading, 'stats'>, span: number) {
-  const x = r.data.result,
-    { period, mean } = r.stats
+  const { period, crossingsPerCycle: stride } = r.stats
   if (!period) return
   const spacing = period * r.fs
-  const tolerance = crossingTolerance(spacing)
-  let first = -1,
-    last = 0,
-    intervals = 0,
-    best = Infinity
-  let pair: number[] | undefined
-  for (let i = 1; i < x.length; i++) {
-    if (x[i - 1] >= mean || x[i] < mean) continue
-    const at = i - 1 + (mean - x[i - 1]) / (x[i] - x[i - 1]) - r.offset
-    if (at < 0 || at > span * r.fs) continue
-    if (first < 0) first = at
-    else {
-      intervals++
-      const error = Math.abs(at - last - spacing)
-      // The two records have independently interpolated endpoints.
-      if (error > tolerance || Math.abs(at - first - intervals * spacing) > 2 * tolerance) return
-      if (error < best) {
-        best = error
-        pair = [last / r.fs, at / r.fs]
-      }
+  const rises = visibleCrossings(r.data.result, r.offset, span * r.fs, spacing, r.stats)
+  if (!rises) return
+  let best = Infinity,
+    end = stride
+  for (let i = stride; i < rises.length; i++) {
+    const error = Math.abs(rises[i] - rises[i - stride] - spacing)
+    if (error < best) {
+      best = error
+      end = i
     }
-    last = at
   }
-  return pair
+  return [rises[end - stride] / r.fs, rises[end] / r.fs]
 }

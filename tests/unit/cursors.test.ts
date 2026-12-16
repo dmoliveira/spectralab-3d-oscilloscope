@@ -7,7 +7,7 @@ import { initial } from '../../src/state'
 const fs = 48000
 
 it('keeps the raw rate but never promotes a coincidental noise or chirp interval to a period', () => {
-  for (const seed of [1, 17, 23, 123456789, 0xffffffff]) {
+  for (const seed of [...Array.from({ length: 64 }, (_, i) => i + 1), 123456789, 0xffffffff]) {
     const p = initial()
     p.a.shape = 'White noise'
     p.a.seed = seed

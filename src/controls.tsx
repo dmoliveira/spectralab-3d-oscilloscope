@@ -744,7 +744,7 @@ function CursorTools() {
       </button>
       <small>
         {period
-          ? 'Pauses on two consecutive rising crossings of the mean.'
+          ? 'Pauses on matching rising crossings one cycle apart.'
           : r.stats.period
             ? 'Need two matching crossings on screen. Try increasing Time / div.'
             : 'No stable period detected. Drag or type the cursors to measure an interval.'}
@@ -855,7 +855,7 @@ export function Inspect() {
           RMS: s.rms,
           'AC RMS': s.ac,
           'Crossings (Hz)': s.hz,
-          [s.period ? 'Period' : 'Mean interval']: s.hz ? cursorTime(1 / s.hz) : null,
+          [s.period ? 'Period' : 'Mean interval']: s.hz ? cursorTime(s.period ?? 1 / s.hz) : null,
           'Crest factor': s.rms > 1e-7 ? s.peak / s.rms : null,
         }).map(([k, n]) => (
           <div key={k}>
@@ -864,20 +864,29 @@ export function Inspect() {
           </div>
         ))}
       </div>
-      {s.period && s.hz ? (
-        <div class="reading">
-          Multi-cycle estimate · N/Δt ≈ {round(s.hz, 2)} Hz
-          <br />
-          {s.intervals} cycles in {cursorTime(s.intervals * s.period)} · {round(s.period * r.fs, 2)}{' '}
-          samples/cycle
-        </div>
+      {s.period ? (
+        <>
+          <div class="reading">
+            Multi-cycle estimate · N/Δt ≈ {round(1 / s.period, 2)} Hz
+            <br />
+            {s.cycles} cycles in {cursorTime(s.cycles * s.period)}
+            {s.fitted && ' (fitted)'} · {round(s.period * r.fs, 2)} samples/cycle
+          </div>
+          {s.crossingsPerCycle > 1 && (
+            <small>
+              The waveform has {s.crossingsPerCycle} rising crossings per cycle. Count the whole pattern.
+            </small>
+          )}
+        </>
       ) : (
         <small>
           {!s.hz
             ? 'A rate needs two rising crossings of the mean. Try increasing Time / div.'
             : s.intervals < 3
               ? 'Too few crossings to confirm a period. Increase Time / div to check more intervals.'
-              : 'The crossings are irregular. Their average rate does not identify a steady tone.'}
+              : s.stepped
+                ? 'Step edges lie between samples. No single period fits both the rising and falling edges.'
+                : 'The samples do not confirm a repeating waveform. The rate counts rising crossings only.'}
         </small>
       )}
       <small>

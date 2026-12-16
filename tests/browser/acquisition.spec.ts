@@ -93,6 +93,75 @@ test('Inspect reports noise and sweep intervals without treating them as a perio
   await checkInterval()
 })
 
+test('Inspect separates the crossing rate from the full period of a mixed waveform', async ({ page }) => {
+  const p = initial()
+  p.mix = 'A+B'
+  p.a.hz = 1000
+  p.b = { ...p.a, hz: 500, peak: 0.08 }
+  p.time = 0.001
+  await page.goto(preset(p))
+  await button(page, 'Inspect').click()
+  const panel = page.locator('aside')
+  const mark = button(page, 'Mark one period')
+  await expect(mark).toBeEnabled()
+  await mark.click()
+  await expect(panel.locator('.metrics')).toContainText('Crossings (Hz)1000')
+  await expect(panel.locator('.metrics')).toContainText('Period2 ms')
+  await expect(panel).toContainText('N/Δt ≈ 500 Hz')
+  await expect(panel).toContainText('49 cycles in 98 ms · 96 samples/cycle')
+  await expect(panel).toContainText('2 rising crossings per cycle')
+  await expect(panel).toContainText('Δt 2 ms · 1/Δt 500 Hz · Δy 0 u')
+  await button(page, 'Controls').click()
+  await field(page, 'Combine').selectOption('A')
+  await button(page, 'Inspect').click()
+  await mark.click()
+  await expect(panel.locator('.metrics')).toContainText('Period1 ms')
+  await expect(panel).toContainText('N/Δt ≈ 1000 Hz')
+  await expect(panel).toContainText('Δt 1 ms · 1/Δt 1 kHz')
+  await expect(panel).not.toContainText('2 rising crossings per cycle')
+})
+
+test('Inspect explains sample-limited step edges without changing the measured cursor gap', async ({
+  page,
+}) => {
+  const p = initial()
+  p.ideal = true
+  p.time = 0.0001
+  Object.assign(p.a, { shape: 'Square', hz: 4100, peak: 0.72 })
+  await page.goto(preset(p))
+  await button(page, 'Inspect').click()
+  const panel = page.locator('aside')
+  const mark = button(page, 'Mark one period')
+  await expect(mark).toBeEnabled()
+  await mark.click()
+  await expect(panel.locator('.metrics')).toContainText(/Period243\.90\d µs/)
+  await expect(panel).toContainText(/N\/Δt ≈ (4099\.99|4100(\.01)?) Hz/)
+  await expect(panel).toContainText('(fitted) · 11.71 samples/cycle')
+  await expect(panel).toContainText('Step edges can fall anywhere between samples (20.833 µs apart)')
+  await expect(panel).toContainText('Δt 250 µs · 1/Δt 4 kHz')
+  await button(page, 'Controls').click()
+  await field(page, 'Waveform').selectOption('Pulse')
+  await enter(page, 'A Duty exact', '25')
+  await enter(page, 'A Frequency exact', '1234')
+  await button(page, 'Inspect').click()
+  await expect(panel).toContainText('Need two matching crossings on screen')
+  await expect(mark).toBeDisabled()
+  await scopeControls(page)
+  await field(page, 'Time / div').selectOption('0.0002')
+  await button(page, 'Inspect').click()
+  await expect(mark).toBeEnabled()
+  await mark.click()
+  await expect(panel).toContainText(/N\/Δt ≈ (1233\.99|1234(\.01)?) Hz/)
+  await expect(panel).toContainText('Step edges can fall anywhere between samples')
+  await button(page, 'Controls').click()
+  await button(page, 'A').click()
+  await field(page, 'Ideal sampled').uncheck()
+  await button(page, 'Inspect').click()
+  await expect(mark).toBeEnabled()
+  await expect(panel).not.toContainText('Step edges')
+  await expect(panel).not.toContainText('(fitted)')
+})
+
 test('sparse cycles warn about interpolation and keep N/Δt separate from the actual cursor gap', async ({
   page,
 }) => {
@@ -119,6 +188,14 @@ test('sparse cycles warn about interpolation and keep N/Δt separate from the ac
   await expect(panel).toContainText('1/Δt 750 Hz')
   await expect(panel).toContainText('N/Δt ≈ 750 Hz')
   await expect(panel).not.toContainText('Interpolation can bias')
+  await button(page, 'Controls').click()
+  await button(page, 'FFT').click()
+  await field(page, 'Teaching sampler').selectOption('2000')
+  await button(page, 'Inspect').click()
+  await expect(panel).toContainText('(fitted) · 2.67 samples/cycle')
+  await expect(panel).toContainText(/N\/Δt ≈ (749\.9\d|750(\.0\d)?) Hz/)
+  await expect(panel).toContainText('Only 2.67 samples/cycle')
+  await expect(button(page, 'Mark one period')).toBeEnabled()
 })
 
 test('Normal holds the previous edge through a gain change and Single waits for a new crossing', async ({
