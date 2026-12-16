@@ -133,6 +133,9 @@ export class Decals {
   }
   pick(ray: T.Raycaster, control = false) {
     if (!this.editor || (control && !this.placing)) return -1
+    return this.layerAt(ray)
+  }
+  layerAt(ray: T.Raycaster) {
     // A die-cut sticker's transparent corners belong to the layer below.
     let found = -1,
       order = 0

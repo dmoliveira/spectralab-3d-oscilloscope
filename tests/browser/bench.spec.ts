@@ -194,6 +194,64 @@ test('camera shortcuts, palette search and typing in the notebook', async ({ pag
   await expect.poll(pose).toEqual(start)
 })
 
+test('only a deliberate click on the visible rear signature opens the maker’s profile', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 reference')
+  const profile = 'https://github.com/dmoliveira'
+  await context.route(profile, (route) => route.fulfill({ contentType: 'text/html', body: 'Profile' }))
+  await page.goto('./?diagnostics=1')
+  const bench = page.locator('#bench')
+  const signature = () =>
+    bench.evaluate((canvas) => {
+      type Point = { x: number; y: number; camera: number[] }
+      return (canvas as HTMLCanvasElement & { inspectPart?: (id: string) => Point }).inspectPart?.('signature')
+    })
+  await expect.poll(async () => (await signature())?.x).toBeGreaterThan(0)
+  const aim = async () => {
+    const p = await signature()
+    if (!p) throw Error('Missing rear signature')
+    await page.mouse.move(p.x, p.y)
+    return p
+  }
+  await aim()
+  await expect(bench).not.toHaveAttribute('title', /GitHub/)
+  await page.keyboard.press('6')
+  await expect.poll(async () => (await signature())?.camera[2]).toBeLessThan(0)
+  const start = await aim()
+  await expect(bench).toHaveAttribute('title', /DMOliveira on GitHub/)
+  await expect(bench).toHaveCSS('cursor', 'pointer')
+  await page.mouse.down()
+  await page.mouse.move(start.x + 40, start.y, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => (await signature())?.camera[0]).toBeGreaterThan(10)
+  expect(context.pages()).toHaveLength(1)
+
+  const point = await aim()
+  const opened = context.waitForEvent('page')
+  await page.mouse.click(point.x, point.y)
+  const tab = await opened
+  await expect(tab).toHaveURL(profile)
+  expect(await tab.evaluate(() => [window.opener, document.referrer])).toEqual([null, ''])
+  await tab.close()
+
+  await button(page, 'Customise').click()
+  await button(page, 'Rear').click()
+  await button(page, 'rear sticker: Orbit').click()
+  const target = await aim()
+  await page.mouse.click(target.x, target.y)
+  await button(page, 'Close panel').click()
+  await expect(page.locator('.sticker-frame')).toHaveCount(0)
+  const covered = await aim()
+  await expect(bench).toHaveCSS('cursor', 'grab')
+  await page.mouse.click(covered.x, covered.y)
+  await button(page, 'Guide').click()
+  await expect(page.getByRole('link', { name: 'DMOliveira on GitHub' })).toHaveAttribute('href', profile)
+  expect(context.pages()).toHaveLength(1)
+})
+
 test('bench style persists locally; mechanical sounds and the tone start off', async ({
   page,
   browserName,

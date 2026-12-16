@@ -16,6 +16,7 @@ export type View = {
   volume: number
   muted: boolean
   learning: boolean
+  customising: boolean
   highlight?: Key | Part
   marks: number[]
   markMode: 'time' | 'amplitude' | 'bins' | 'off'

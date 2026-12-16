@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, dialTravel, normal, position, spec, value, type Key } from '../state'
 import type { Displays, View } from '../displays'
 import { finishesByName, type Appearance, type Finish, type Side } from '../appearance'
+import { author, profile } from '../links'
 import { Decals } from './decals'
 import { isKnob, isPart, type Knob, type Part } from '../parts'
 import { buttonFace, buttons, knobs, partAt, plate, readouts, screens, surface, text } from './panel'
@@ -134,10 +135,8 @@ function batchCase(root: T.Group, occluder: T.Mesh) {
     for (const geometry of parts) geometry.dispose()
   }
 }
-function rearPlate() {
-  const c = surface(468, 260, 3)
-  c.save()
-  c.translate(159, 51)
+function rearPlate(back: T.Group) {
+  const c = surface(150, 85, 4)
   c.fillStyle = '#29302e'
   c.beginPath()
   c.roundRect(0, 0, 150, 85, 3)
@@ -149,11 +148,29 @@ function rearPlate() {
   text(c, 'OS–8800   /   SERIES 01', 75, 31, 7, '#ddd9c3')
   text(c, 'DUAL CHANNEL OSCILLOSCOPE', 75, 44, 5.5, '#ddd9c3')
   text(c, 'S/N   SL–0001–AU', 75, 54, 5, '#ddd9c3')
-  c.font = 'italic 10px Georgia, serif'
-  c.fillStyle = '#d2c9b3'
-  c.fillText('by Diego Marinho', 75, 69)
-  c.restore()
-  return c.canvas
+  const signature = `by ${author}`
+  c.font = 'italic 11px Georgia, serif'
+  c.fillStyle = c.strokeStyle = '#ffca94'
+  const y = 69
+  c.fillText(signature, 69, y)
+  const width = c.measureText(signature).width
+  c.translate(69 + width / 2 + 5, y)
+  c.lineWidth = 1
+  c.beginPath()
+  c.moveTo(0, 3)
+  c.lineTo(6, -3)
+  c.moveTo(0, -3)
+  c.lineTo(6, -3)
+  c.lineTo(6, 3)
+  c.stroke()
+  const plate = decal(back, 290, 113.5, 5, 150, 85, c.canvas, false, true)
+  // Keep the hit target on the printed line as the camera orbits.
+  const hit = new T.Mesh(new T.PlaneGeometry(width + 22, 42))
+  hit.name = 'signature'
+  hit.position.y = 85 / 2 - y
+  hit.visible = false
+  plate.add(hit)
+  return hit
 }
 function housing(scene: T.Scene) {
   const obj = new T.Group()
@@ -199,13 +216,12 @@ function housing(scene: T.Scene) {
   back.rotation.y = Math.PI
   box(back, 0, 0, 181, 560, 278, 6, 5, steel)
   for (let i = 0; i < 18; i++) for (const x of [-166, 166]) box(back, x, 89 - i * 9, 184, 146, 4, 2, 1, rubber)
-  decal(back, 290, 150, 5, 468, 260, rearPlate(), false, true)
   box(back, 0, -55, 189, 62, 41, 12, 4, black)
   box(back, 0, -55, 196, 48, 31, 6, 4, rubber)
   for (const x of [-14, 0, 14]) box(back, x, x === 0 ? -49 : -61, 200, 3, 8, 5, 0.5, steel)
   for (const x of [-262, 262]) for (const y of [-119, 119]) screw(back, x, y, 185)
   batchCase(obj, body)
-  return body
+  return [body, rearPlate(back)]
 }
 function knob(scene: T.Scene, k: (typeof knobs)[number]) {
   const { x, y, r, key } = k
@@ -293,7 +309,7 @@ export class Bench {
     rim.position.set(680, 350, -520)
     scene.add(rim)
     scene.add(new T.HemisphereLight('#f9faff', '#bca586', 1.18))
-    this.parts.push(housing(scene))
+    this.parts.push(...housing(scene))
     this.decals.sync(look.stickers)
     const finish = finishesByName[look.finish]
     this.finishCase(finish)
@@ -530,7 +546,7 @@ export class Bench {
   project(id: string) {
     const part = this.parts.find((m) => m.name === id)
     if (!part) return
-    const p = part.position.clone().project(this.camera)
+    const p = part.getWorldPosition(new T.Vector3()).project(this.camera)
     const rect = this.canvas.getBoundingClientRect()
     return {
       caseMaterial: enamel.type,
@@ -554,7 +570,16 @@ export class Bench {
     if (labels && name === 'faceplate' && hit.uv) {
       return { id: partAt(hit.uv.x * 580, (1 - hit.uv.y) * 300), u: hit.uv.x, v: 1 - hit.uv.y }
     }
-    return { id: name && isPart(name) ? name : undefined, u: hit?.uv?.x ?? 0, v: 1 - (hit?.uv?.y ?? 0) }
+    const u = hit?.uv?.x ?? 0,
+      v = 1 - (hit?.uv?.y ?? 0)
+    const signature =
+      name === 'signature' &&
+      !this.state.learning &&
+      !this.state.customising &&
+      // Fingers get the full target; a mouse only gets the signature row.
+      (('pointerType' in e && e.pointerType === 'touch') || Math.abs(v - 0.5) <= 0.25) &&
+      this.decals.layerAt(this.ray) < 0
+    return { id: name && isPart(name) ? name : undefined, signature, u, v }
   }
   interaction() {
     const { canvas, actions } = this
@@ -566,6 +591,7 @@ export class Bench {
           y: number
           startY: number
           id?: Part
+          signature?: boolean
           key?: Knob
           learning: boolean
           tracing: boolean
@@ -594,6 +620,7 @@ export class Bench {
         y: e.clientY,
         startY: e.clientY,
         id,
+        signature: hit.signature,
         sticker,
         key,
         learning,
@@ -610,9 +637,13 @@ export class Bench {
     }
     canvas.onpointermove = (e) => {
       if (!drag) {
-        const { id } = this.pick(e)
+        const { id, signature } = this.pick(e)
         const overPrint = this.decals.pick(this.ray, !!id) >= 0
-        const tip = overPrint ? 'Click to resize, rotate or remove · Drag to move' : ''
+        const tip = signature
+          ? `Open ${author} on GitHub in a new tab`
+          : overPrint
+            ? 'Click to resize, rotate or remove · Drag to move'
+            : ''
         if (canvas.title !== tip) canvas.title = tip
         if (overPrint || this.decals.placing) {
           canvas.style.cursor = overPrint ? 'move' : 'crosshair'
@@ -621,7 +652,7 @@ export class Bench {
         }
         const learning = this.state.learning
         const dial = id && isKnob(id)
-        canvas.style.cursor = !id ? 'grab' : learning ? 'help' : dial ? 'ns-resize' : 'pointer'
+        canvas.style.cursor = !id && !signature ? 'grab' : learning ? 'help' : dial ? 'ns-resize' : 'pointer'
         if (e.pointerType !== 'touch') actions.hover(learning || dial ? id : undefined, e.clientX, e.clientY)
         return
       }
@@ -629,8 +660,9 @@ export class Bench {
       const d = drag,
         dx = e.clientX - d.x,
         dy = e.clientY - d.y
-      if (!d.moved && Math.hypot(dx, dy) < (d.learning || (d.sticker && e.pointerType === 'touch') ? 7 : 2))
-        return
+      const tapping = (d.sticker || d.signature) && e.pointerType === 'touch'
+      if (!d.moved && Math.hypot(dx, dy) < (d.learning || tapping ? 7 : 2)) return
+      if (!d.moved && d.signature) canvas.removeAttribute('title')
       d.moved = true
       if (d.sticker?.move) {
         d.sticker.move(this.aim(e))
@@ -695,6 +727,8 @@ export class Bench {
         }
       } else if (d.tracing && d.id) {
         actions.point(d.id, 0, 0, 'end')
+      } else if (d.signature && !d.moved && this.pick(e).signature) {
+        window.open(profile, '_blank', 'noopener,noreferrer')
       } else if (!d.moved && d.id && d.learning === this.state.learning) {
         if (d.learning) actions.explain(d.id)
         else if (d.id !== 'scope' && d.id !== 'spectrum') actions.button(d.id)
@@ -736,8 +770,8 @@ export class Bench {
     canvas.ondblclick = (e) => {
       clearTimeout(focusTimer)
       if (this.state.learning) return
-      const { id } = this.pick(e)
-      if (this.decals.placing || this.decals.pick(this.ray, !!id) >= 0) return
+      const { id, signature } = this.pick(e)
+      if (signature || this.decals.placing || this.decals.pick(this.ray, !!id) >= 0) return
       if (id === 'scope' || id === 'spectrum') actions.expand(id)
       if (!id) {
         const printed = this.pick(e, true).id

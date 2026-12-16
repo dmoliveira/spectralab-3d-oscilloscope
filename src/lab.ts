@@ -153,6 +153,7 @@ export class Lab {
       volume: this.volume,
       muted: this.muted,
       learning,
+      customising: this.panel === 'Customise',
       highlight: learning
         ? (this.hover?.id ?? this.part)
         : this.panel === 'Experiment' && control && control.includes('.')

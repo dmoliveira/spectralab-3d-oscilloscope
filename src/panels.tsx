@@ -20,9 +20,8 @@ import { csv, download, exportData } from './io'
 import { share } from './state'
 import { Customise } from './customise'
 import { Learn } from './learn'
+import { author, profile, repo, support } from './links'
 
-export const support = 'https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00'
-export const repo = 'https://github.com/dmoliveira/spectralab-3d-oscilloscope'
 const num = (i: number) => String(i + 1).padStart(2, '0')
 function Labs() {
   return (
@@ -422,6 +421,9 @@ function Guide() {
         ))}
       <a href={repo} target="_blank" rel="noreferrer">
         Source on GitHub <ArrowUpRight />
+      </a>
+      <a href={profile} target="_blank" rel="noreferrer">
+        {author} on GitHub <ArrowUpRight />
       </a>
       <a href={support} target="_blank" rel="noreferrer">
         <Heart /> Support via Stripe
