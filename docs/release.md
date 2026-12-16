@@ -112,6 +112,21 @@ The review of `f68b3bd` confirmed all five acquisition fixes above. The accompan
 
 An additional sweep at 48 kHz and 1 ms/div covered 15–20 kHz in 125 Hz steps, phases every 15° and acquisition offsets of 0, 343 and 1,110 samples. All 2,952 frames showed a sparse-sampling warning. Single-cycle errors reached 7.52%; the largest absolute error over multiple cycles was under 1.41 Hz. These are observations for the tested sines, not general accuracy bounds.
 
+## Waveform periods · v1.0.2 · 16 December 2026
+
+The v1.0.1 review targeted `527dc7c`. The downloaded `.mjs` contained HTML, so the [measurement fixtures](../tests/unit/period.test.ts) and [Inspect checks](../tests/browser/acquisition.spec.ts) reproduce the written cases using the project modules and UI.
+
+| Case at 48 kHz | Observed result |
+|---|---|
+| A+B: 1,000 Hz at 0.4 peak and 500 Hz at 0.08 peak, 0°, 1 ms/div | 1,000 rising crossings/s; 99 intervals contain 49 complete cycles in 98 ms. Period and cursor gap both 2 ms, estimate and reciprocal both 500 Hz. All 24 phases of the quieter sine in both channel orders gave 2 ms. Solo A returned to 1 ms. |
+| Ideal Square at 4,100 Hz, 0.72 peak, 0°, 100 µs/div | The initial raw crossing rate is 4,100.25063 Hz. Fitting 409 cycles gives about 4,100.01 Hz. The selected 12-sample gap is 250 µs, so the cursor reads 4,000 Hz. Inspect explains the 20.833 µs sampling interval. |
+| Ideal Pulse at 1,234 Hz, 25% duty | At 100 µs/div the period is confirmed but only one rising crossing is visible. At 200 µs/div both cursors fit. |
+| White noise, chirps and slowly changing envelopes | No automatic marks for 64 seeds, 24 default chirp phases, the fast sweep fixtures or the 5,000 + 5,002 Hz partial beat. |
+
+Additional local sweeps used 24 phases (15° steps). At 4,100 and 1,234 Hz, Square and Pulse (10%, 25%, 50%, 75%, 90%) were checked at acquisition offsets 0, 13, 84, 912, 2,393 and 14,394. All 1,728 ideal and 1,728 corrected records gave a period and a visible pair. Maximum multi-cycle errors were below 0.014 and 0.291 Hz respectively. All 456 steady sine cases and the 2,952 sparse frames above retained their period and marks, with maximum error below 1.41 Hz.
+
+At 1 and 2 kHz teaching rates, 240 square-wave records at 100, 410, 750, 1,234 and 4,100 Hz matched the sampled frequency or its alias within 0.39 Hz. Across 288 additional sine records at 100, 220, 410, 440, 700 and 750 Hz, fitting the short, sparse records reduced the worst error from 1.93 to under 0.20 Hz. The raw rate and actual cursor reciprocal remain independent of the fit.
+
 ## Boundaries
 
 The 3D instrument is procedural. The displays use Canvas textures; the helix and harmonic stack are adjustable projections, and the history views show display slices. Signal edits restart a deterministic acquisition epoch, with a one-buffer listening crossfade for live replacements. WAV is float32 only. Saved captures retain raw samples for export, while reopening a patch starts a new run. The worklet consumes Worker-generated samples rather than taking over synthesis. A stalled Worker can interrupt audio.
