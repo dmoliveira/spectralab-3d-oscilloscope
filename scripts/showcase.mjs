@@ -54,6 +54,7 @@ try {
   await page.locator('.print-position summary').click()
   await page.keyboard.press('2')
   await click('Increase sticker size')
+  await page.getByRole('button', { name: 'Rotate sticker', exact: true }).hover()
   await snap('customise')
   await click('Reset style')
   await page.keyboard.press('r')

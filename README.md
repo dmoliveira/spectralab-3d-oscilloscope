@@ -74,11 +74,13 @@ Each link opens the instrument with a reproducible starting patch. Predict, adju
 
 Open [Customise](https://dmoliveira.github.io/spectralab-3d-oscilloscope/customise.html) (`T`) to mix six instrument skins with six backgrounds. Press `6` to see the signed [rear plate](docs/images/rear.webp) or `V` for a moving-needle RMS meter. Your choices stay in this browser.
 
-In [Stickers](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html), choose any of the six faces, then tap a design to add it. Drag the sticker over an edge to wrap it, or drag the bare case to orbit. Resize, rotate or remove individual prints. **Position** lets you move between faces and fine-tune placement with the keyboard. Mix up to 24 copies of four classics and [nine illustrated designs](public/stickers.webp).
+In [Stickers](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html), choose a face and tap a design to add it. Mix up to 24 copies of four classics and [nine illustrated designs](public/stickers.webp) across all six faces. Drag the bare case to orbit.
+
+**Click a sticker on the bench** to show its controls, even with Customise closed. Drag the artwork to move it or wrap it over an edge. Drag the **round arrow** to rotate or the **diagonal arrow** to resize. Click the **red bin** to remove that copy or the **green check** to finish. You can also scroll over the selected sticker to resize, or hold `Shift` and scroll to rotate. For precise placement, open **Position** in Customise.
 
 Click the power rocker or press `P` to watch the tubes warm up and fade. Switch back on during discharge to reverse the fade. Reduced motion and clean precision mode (`H`) skip the transition. Mechanical sounds (`Shift M`) and the signal monitor (`M`) start off and operate independently.
 
-[![Orchid instrument with stickers on the front, right and folded over the top edge](docs/images/customise.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html)
+[![Rotate, remove, finish and resize controls around a sticker folded over the top edge](docs/images/customise.webp)](https://dmoliveira.github.io/spectralab-3d-oscilloscope/stickers.html)
 
 **Updates:** The footer shows the project version beside the GitHub link. The build ID appears there on wider screens and in Guide. If **Update ready** appears, choose **Reload** to switch versions or **Later** to finish your experiment. Your saved snapshots and bench preferences stay on this device.
 
