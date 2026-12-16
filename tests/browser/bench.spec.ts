@@ -1,6 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+async function centre(locator: Locator) {
+  await expect(locator).toBeVisible()
+  const box = await locator.boundingBox()
+  if (!box) throw Error('Missing sticker control')
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
 
 test('the physical power rocker works repeatedly at the same position, even during discharge', async ({
   page,
@@ -279,4 +286,89 @@ test('stickers cross a visible edge by dragging and stay individually editable a
   await button(page, 'Remove').click()
   expect(await placement()).toEqual(copies.slice(1))
   await expect(button(page, 'Enable audio')).toBeVisible()
+})
+
+test('clicking a saved sticker exposes mouse handles without moving the bench or opening the drawer', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'WebGL2 reference')
+  await page.goto('./?diagnostics=1')
+  await button(page, 'Customise').click()
+  await button(page, 'front sticker: Orbit').click()
+  await expect(button(page, 'Resize sticker')).toBeVisible()
+  await page.reload()
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('bench-1') ?? '{}').stickers)
+  const [initial] = await saved()
+  const canvas = page.locator('#bench')
+  // In Front view the power switch is 244 units to the right of the plate's
+  // centre. Use that scale to find the artwork independently of the handles.
+  const pick = () =>
+    canvas.evaluate((el, print) => {
+      type Part = { x: number; y: number; calls: number; camera: number[] }
+      const part = (el as HTMLCanvasElement & { inspectPart?: (id: string) => Part }).inspectPart
+      const plate = part?.('faceplate'),
+        power = part?.('power')
+      if (!plate?.calls || !power || Math.abs(plate.camera[0]) > 0.01 || plate.camera[2] < 0) return
+      const unit = (power.x - plate.x) / 244
+      return { x: plate.x + print.x * unit, y: plate.y + print.y * unit, camera: plate.camera }
+    }, initial)
+  await expect.poll(() => canvas.evaluate((el) => 'inspectPart' in el)).toBe(true)
+  await page.keyboard.press('1')
+  await expect.poll(pick).toBeTruthy()
+  const point = await pick()
+  if (!point) throw Error('Missing faceplate')
+  await page.mouse.click(point.x, point.y)
+  await expect(page.locator('aside')).toHaveCount(0)
+  const frame = page.locator('.sticker-frame')
+  const c = await centre(frame),
+    rotate = await centre(button(page, 'Rotate sticker'))
+  await page.mouse.move(rotate.x, rotate.y)
+  await page.mouse.down()
+  await page.mouse.move(c.x - (rotate.y - c.y), c.y + (rotate.x - c.x), { steps: 5 })
+  expect(await saved()).toEqual([initial])
+  await page.mouse.up()
+  expect(await saved()).toEqual([{ ...initial, angle: initial.angle + 90 }])
+
+  const size = await centre(button(page, 'Resize sticker'))
+  await page.mouse.move(size.x, size.y)
+  await page.mouse.down()
+  await page.mouse.move(size.x + 25, size.y + 25, { steps: 4 })
+  await page.mouse.up()
+  const [larger] = await saved()
+  expect(larger.size).toBeGreaterThan(initial.size)
+  expect(larger.angle).toBe(initial.angle + 90)
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.wheel(0, 100)
+  await expect.poll(async () => (await saved())[0].size).toBeLessThan(larger.size)
+  await page.keyboard.down('Shift')
+  await page.mouse.wheel(0, -100)
+  await page.keyboard.up('Shift')
+  await expect.poll(async () => (await saved())[0].angle).toBeGreaterThan(larger.angle)
+  const [scrolled] = await saved()
+  expect(await pick()).toEqual(point)
+
+  await page.keyboard.press('6')
+  await expect(frame).toBeHidden()
+  await page.keyboard.press('1')
+  await expect(frame).toBeVisible()
+  await button(page, 'Resize sticker').click({ modifiers: ['Shift'] })
+  await button(page, 'Rotate sticker').click()
+  const beforeCancel = await saved()
+  expect(beforeCancel[0].size).toBeLessThan(scrolled.size)
+  expect(beforeCancel[0].angle).toBe(scrolled.angle + 15)
+  await button(page, 'Resize sticker').hover()
+  await page.mouse.down()
+  await page.mouse.move(point.x, point.y)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(frame).toHaveCount(0)
+  expect(await saved()).toEqual(beforeCancel)
+  await page.mouse.click(point.x, point.y)
+  await button(page, 'Finish editing sticker').click()
+  await expect(frame).toHaveCount(0)
+  await page.mouse.click(point.x, point.y)
+  await button(page, 'Remove sticker').click()
+  expect(await saved()).toEqual([])
+  await expect(frame).toHaveCount(0)
 })
