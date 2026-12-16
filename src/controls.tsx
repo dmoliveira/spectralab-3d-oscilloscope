@@ -34,7 +34,7 @@ import { BandTools, BinSummary, Generators, PhasorContext, Warnings } from './wo
 import { outside, spectrumBand } from './ranges'
 import { pathName } from './axes'
 import { quantity } from './entry'
-import { cursorReadings, cursorTime, periodMarks, snaps } from './cursors'
+import { cursorReadings, cursorTime, cursorWarning, periodMarks, snaps } from './cursors'
 import './maths.css'
 
 export function Tabs<T extends string>({
@@ -658,6 +658,7 @@ function CursorInfo() {
   if (!r) return null
   const { dt, reciprocal, dy, a, b } = cursorReadings(m.marks, r)
   const visible = m.marks.every((t) => t <= 10 * m.p.time)
+  const warning = cursorWarning(dt, r)
   return (
     <>
       <div class="reading">
@@ -673,6 +674,11 @@ function CursorInfo() {
           <small>Cursor outside the trace. Increase Time / div or move it to compare samples.</small>
         )}
       </div>
+      {warning && (
+        <div class="signal-notes">
+          <p>{warning}</p>
+        </div>
+      )}
       <small>The reciprocal gives frequency only when the cursors are one cycle apart.</small>
       <Select
         name="Snap cursors"
@@ -690,8 +696,9 @@ function CursorInfo() {
 function CursorTools() {
   const [focus, setFocus] = useState(0)
   const r = m.current
+  const span = 10 * m.p.time
+  const period = useMemo(() => r && periodMarks(r, span), [r, span])
   if (!r) return null
-  const period = periodMarks(r, 10 * m.p.time)
   const centre = Math.round(r.offset + m.marks[focus] * r.fs)
   const samples = r.data.result
   const at = (i: number) => `${140 + (i - centre) * 9},${45 - (10 * (samples[i] - m.p.pan)) / m.p.gain}`
@@ -714,8 +721,10 @@ function CursorTools() {
       </button>
       <small>
         {period
-          ? 'Pauses on two consecutive rising mean crossings. Use with a single steady tone.'
-          : 'Need two consistent rising crossings on screen. Try increasing Time / div.'}
+          ? 'Pauses on two consecutive rising crossings of the mean.'
+          : r.stats.period
+            ? 'Need two matching crossings on screen. Try increasing Time / div.'
+            : 'No stable period detected. Drag or type the cursors to measure an interval.'}
       </small>
       <details>
         <summary>Sample magnifier</summary>
@@ -823,7 +832,7 @@ export function Inspect() {
           RMS: s.rms,
           'AC RMS': s.ac,
           'Crossings (Hz)': s.hz,
-          Period: s.hz ? cursorTime(1 / s.hz) : null,
+          [s.period ? 'Period' : 'Mean interval']: s.hz ? cursorTime(1 / s.hz) : null,
           'Crest factor': s.rms > 1e-7 ? s.peak / s.rms : null,
         }).map(([k, n]) => (
           <div key={k}>
@@ -832,11 +841,22 @@ export function Inspect() {
           </div>
         ))}
       </div>
-      <small>
-        {s.hz
-          ? 'Crossing rate and period describe a single steady tone best.'
-          : 'A rate needs two rising mean crossings above the noise floor. Try increasing Time / div.'}
-      </small>
+      {s.period && s.hz ? (
+        <div class="reading">
+          Multi-cycle estimate · N/Δt ≈ {round(s.hz, 2)} Hz
+          <br />
+          {s.intervals} cycles in {cursorTime(s.intervals * s.period)} · {round(s.period * r.fs, 2)}{' '}
+          samples/cycle
+        </div>
+      ) : (
+        <small>
+          {!s.hz
+            ? 'A rate needs two rising crossings of the mean. Try increasing Time / div.'
+            : s.intervals < 3
+              ? 'Too few crossings to confirm a period. Increase Time / div to check more intervals.'
+              : 'The crossings are irregular. Their average rate does not identify a steady tone.'}
+        </small>
+      )}
       <small>
         {time(m.p.time)}/div · {m.p.gain} u/div · {m.p.trigger.toUpperCase()} {m.p.edge}
       </small>

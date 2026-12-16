@@ -4,7 +4,7 @@ import { axes, compatibleSum, matchesSum, pathName } from './axes'
 import { advisories, estimate, fold, hiddenPeak, spectrumBand } from './ranges'
 import { bandModes, hz, initial, round, time, type Patch } from './state'
 import { db } from './dsp/analysis'
-import { cursorReadings, cursorTime } from './cursors'
+import { cursorReadings, cursorTime, cursorWarning } from './cursors'
 
 function changeMode(bandMode: Patch['bandMode']) {
   const { p, current: r } = m
@@ -291,6 +291,7 @@ export function Readings() {
   if (!r) return null
   const info = axes(m.view, r, m.displays.elapsed / r.fs)
   const { dt, reciprocal } = cursorReadings(m.marks, r)
+  const warning = m.view.markMode === 'time' && cursorWarning(dt, r)
   const band = spectrumBand(p, r)
   return (
     <div class="workspace-readings" style={{ visibility: m.power ? 'visible' : 'hidden' }}>
@@ -316,7 +317,11 @@ export function Readings() {
               )}
               {m.view.markMode === 'amplitude' && <div>Δy {round(m.levels[1] - m.levels[0], 5)} u</div>}
               {m.view.markMode === 'time' || m.view.markMode === 'amplitude' ? (
-                <small>Drag cursors or open Inspect for exact values.</small>
+                <small>
+                  {warning
+                    ? `${warning} Open Inspect for details.`
+                    : 'Drag cursors or open Inspect for exact values.'}
+                </small>
               ) : null}
             </>
           )}

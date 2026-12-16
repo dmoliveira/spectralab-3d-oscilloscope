@@ -46,6 +46,8 @@ test('Inspect and the meter agree on solo B and mark a slow visible period', asy
     await expect(page.locator('.meter')).toContainText('0.283 u')
     await expect(page.locator('.metrics')).toContainText('RMS0.28284')
     await expect(page.locator('.metrics')).toContainText('Crossings (Hz)2')
+    await expect(page.locator('.metrics')).toContainText('Mean interval500 ms')
+    await expect(button(page, 'Mark one period')).toBeDisabled()
   }
   await check()
   await button(page, 'Controls').click()
@@ -61,6 +63,62 @@ test('Inspect and the meter agree on solo B and mark a slow visible period', asy
   await expect(page.locator('.meter')).toContainText('10 s')
   await button(page, 'Mark one period').click()
   await expect(page.locator('aside')).toContainText('Δt 1 s · 1/Δt 1 Hz · Δy 0 u (interpolated)')
+})
+
+test('Inspect reports noise and sweep intervals without treating them as a period', async ({ page }) => {
+  const p = initial()
+  p.time = 0.001
+  p.a.shape = 'White noise'
+  await page.goto(preset(p))
+  await button(page, 'Pause').click()
+  await button(page, 'Inspect').click()
+  const panel = page.locator('aside')
+  const checkInterval = async () => {
+    await expect(panel.locator('.metrics')).toContainText(/Crossings \(Hz\)\d/)
+    await expect(panel.locator('.metrics')).toContainText(/Mean interval\d/)
+    await expect(panel.locator('.metrics')).not.toContainText('Period')
+    await expect(panel).toContainText('No stable period detected')
+    await expect(panel).not.toContainText('Multi-cycle estimate')
+    await expect(button(page, 'Mark one period')).toBeDisabled()
+  }
+  await checkInterval()
+  await enter(page, 'Cursor 2 (s)', '1ms')
+  await expect(panel).toContainText('Δt 1 ms · 1/Δt 1 kHz')
+  await button(page, 'Controls').click()
+  await field(page, 'Waveform').selectOption('Chirp')
+  await enter(page, 'A Frequency exact', '15k')
+  await enter(page, 'A End frequency exact', '20k')
+  await enter(page, 'A Duration exact', '0.1')
+  await button(page, 'Inspect').click()
+  await checkInterval()
+})
+
+test('sparse cycles warn about interpolation and keep N/Δt separate from the actual cursor gap', async ({
+  page,
+}) => {
+  const p = initial()
+  p.time = 0.001
+  p.a.hz = 20000
+  await page.goto(preset(p))
+  await button(page, 'Inspect').click()
+  await button(page, 'Mark one period').click()
+  const panel = page.locator('aside')
+  await expect(panel).toContainText('Only 2.4 samples/cycle')
+  await expect(panel).toContainText('Interpolation can bias a single cycle')
+  await expect(panel).toContainText(/Multi-cycle estimate · N\/Δt ≈ (1999[89]|2000[01])(\.\d+)? Hz/)
+  await expect(panel).toContainText(/Δt 51\.33\d µs · 1\/Δt 19\.48 kHz/)
+  await enter(page, 'Cursor 1 (s)', '0')
+  await enter(page, 'Cursor 2 (s)', '40us')
+  await expect(panel).toContainText('Δt 40 µs · 1/Δt 25 kHz')
+  await expect(panel).toContainText(/N\/Δt ≈ (1999|2000)/)
+  await button(page, 'Controls').click()
+  await enter(page, 'A Frequency exact', '750')
+  await button(page, 'Inspect').click()
+  await button(page, 'Mark one period').click()
+  await expect(panel).toContainText('64 samples/cycle')
+  await expect(panel).toContainText('1/Δt 750 Hz')
+  await expect(panel).toContainText('N/Δt ≈ 750 Hz')
+  await expect(panel).not.toContainText('Interpolation can bias')
 })
 
 test('Normal holds the previous edge through a gain change and Single waits for a new crossing', async ({
