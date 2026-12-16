@@ -1,6 +1,6 @@
 {
   "name": "spectralab-3d-oscilloscope",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Interactive 3D oscilloscope, FFT spectrum analyser and signal generator for learning waves, sound and digital signal processing.",
