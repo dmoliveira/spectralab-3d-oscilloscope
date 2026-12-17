@@ -227,6 +227,20 @@ test('Notebook recovers the last recording across labs and reloads without repla
   })
   // No named snapshot. Follow the review into the XY lesson.
   await button(page, 'Back to lab').click()
+  // Reproduce a reload that interrupts the new autosave before its transaction opens.
+  // The previous lab and the separate recording have already reached IndexedDB.
+  await page.evaluate(() => {
+    const open = indexedDB.open.bind(indexedDB)
+    indexedDB.open = (name, version) => {
+      const request = open(name, version)
+      if (name === 'spectralab-v1')
+        request.addEventListener('success', (event) => {
+          event.stopImmediatePropagation()
+          request.result.close()
+        })
+      return request
+    }
+  })
   await button(page, 'Next').click()
   await expect(panel).toContainText('Lab 07 / 11')
   await page.reload()

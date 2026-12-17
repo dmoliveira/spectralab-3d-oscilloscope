@@ -97,7 +97,7 @@ Edits, including changing the sample rate in Analysis, retain the attached recor
 
 The capture time is `performance.timeOrigin + performance.now()` at the request, in epoch milliseconds across tabs. Each write compares that time with the stored recording inside the same read/write transaction. A late result with an older or equal timestamp stays in its own tab. Clearing checks the stored timestamp in the same way so a stale tab cannot delete a newer recording.
 
-Changing experiments starts an autosave immediately. Consecutive setting and note edits within the experiment autosave after 500 ms without edits. A URL with a lesson or preset fragment explicitly starts that experiment on reload; the plain URL resumes autosave.
+Changing experiments starts an autosave immediately. Consecutive setting and note edits within the experiment autosave after 500 ms without edits. While an autosave is writing to IndexedDB, a temporary `sessionStorage` copy holds the settings and notes in that tab. A reload can interrupt the write even before the database opens. The plain URL resumes a validated interrupted save if it is newer than the stored one, then retries the write. Lesson and preset links take precedence. Named snapshots and samples never enter this temporary copy.
 
 **Recover last capture** attaches the original records for export without loading a patch, changing notes or evaluating a lesson. **Save snapshot** pairs the current patch and notes with the attached records. Reopening starts the patch muted; its attached samples remain available independently. Clearing recovery leaves named snapshots intact. Older snapshots still export their original trailing record. Autosave omits sample data.
 

@@ -33,6 +33,7 @@ import { autoSet, fitUpper, frequencyAt, outside, spectrumBand, zoomBand } from 
 import { snapped, type Snap } from './cursors'
 import {
   all,
+  interruptedAutosave,
   pinCapture,
   readLastCapture,
   remove,
@@ -287,9 +288,11 @@ export class Lab {
         this.activity = activity.map((s) => (s === 'Attempted' || s === 'Skipped' ? s : undefined))
     } catch {}
     await this.list()
+    const pending = interruptedAutosave()
     if (location.hash) this.link()
     else {
-      const last = this.entries.find((e) => e.name === 'Autosave')
+      const stored = this.entries.find((e) => e.name === 'Autosave')
+      const last = pending && (!stored || pending.date > stored.date) ? pending : stored
       if (last) {
         this.notes = last.notes
         this.p = schema.parse(last.p)
@@ -297,6 +300,7 @@ export class Lab {
         this.beatDemo = !!last.beatDemo
         this.intro = false
         if (this.lab) this.panel = 'Experiment'
+        if (last === pending) this.persist(true)
       }
       this.send(true)
       if (/\/(customise|stickers)\.html$/.test(location.pathname)) this.open('Customise')
@@ -1118,7 +1122,7 @@ export class Lab {
       return
     }
     const entry = {
-      date: Date.now(),
+      date: performance.timeOrigin + performance.now(),
       p: this.p,
       notes: this.notes,
       id: this.id,

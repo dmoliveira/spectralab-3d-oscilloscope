@@ -1,7 +1,8 @@
-import type { Patch } from './state'
+import { z } from 'zod'
+import { schema, type Patch } from './state'
 import type { Samples } from './dsp/engine'
 import type { Scope, Trace } from './dsp/scope'
-import type { Reading } from './lessons'
+import { labs, type Reading } from './lessons'
 import type { Camera } from './scene/bench'
 
 type SampleRecord = { data: Samples; start: number; fs: number; count: number }
@@ -73,7 +74,45 @@ function storage<T>(database: string, mode: IDBTransactionMode, op: (store: IDBO
   })
 }
 export const all = () => storage<RecordEntry[]>(snapshots, 'readonly', (s) => s.getAll())
-export const save = (entry: RecordEntry) => storage(snapshots, 'readwrite', (s) => s.put(entry, entry.name))
+// A reload can destroy the document before indexedDB.open succeeds. Bridge
+// only that in-flight autosave in the same tab, never a named snapshot or samples.
+const pendingKey = 'spectralab-pending-autosave-1'
+const pendingSettings = z.object({
+  date: z.number(),
+  id: z
+    .int()
+    .min(-1)
+    .max(labs.length - 1),
+  beatDemo: z.boolean(),
+  notes: z.string(),
+  p: schema,
+})
+export function interruptedAutosave() {
+  try {
+    const pending = sessionStorage.getItem(pendingKey)
+    if (!pending) return
+    sessionStorage.removeItem(pendingKey)
+    return pendingSettings.parse(JSON.parse(pending))
+  } catch {}
+}
+export async function save(entry: RecordEntry) {
+  const pending = entry.name === 'Autosave' && !entry.capture && JSON.stringify(entry)
+  if (pending) {
+    try {
+      sessionStorage.setItem(pendingKey, pending)
+    } catch {}
+  }
+  try {
+    await storage(snapshots, 'readwrite', (s) => s.put(entry, entry.name))
+  } finally {
+    if (pending) {
+      try {
+        // An older write may settle after a second autosave started.
+        if (sessionStorage.getItem(pendingKey) === pending) sessionStorage.removeItem(pendingKey)
+      } catch {}
+    }
+  }
+}
 export const remove = (name: string) => storage(snapshots, 'readwrite', (s) => s.delete(name))
 export const readLastCapture = () =>
   storage<LastCapture | undefined>(recovery, 'readonly', (s) => s.get('last'))
