@@ -30,7 +30,19 @@ import { shortcut } from './commands'
 import type { Part } from './parts'
 import { autoSet, fitUpper, frequencyAt, outside, spectrumBand, zoomBand } from './ranges'
 import { snapped, type Snap } from './cursors'
-import { all, pinCapture, remove, save, screenRecord, type Capture, type RecordEntry } from './io'
+import {
+  all,
+  pinCapture,
+  readLastCapture,
+  remove,
+  removeLastCapture,
+  save,
+  saveLastCapture,
+  screenRecord,
+  type Capture,
+  type LastCapture,
+  type RecordEntry,
+} from './io'
 
 export type Panel =
   | 'Guided labs'
@@ -110,7 +122,14 @@ export class Lab {
   start?: Patch
   entries: RecordEntry[] = []
   capture?: Capture
-  private pendingCapture?: { screen: ReturnType<typeof screenRecord>; preset: Patch }
+  lastCapture?: LastCapture
+  recoveryState: 'saving' | 'saved' | 'tab' | 'clearing' = 'saved'
+  private pendingCapture?: {
+    screen: ReturnType<typeof screenRecord>
+    preset: Patch
+    id: number
+    beatDemo: boolean
+  }
   private pinned?: ReturnType<typeof screenRecord>
   get capturing() {
     return !!this.pendingCapture
@@ -199,11 +218,16 @@ export class Lab {
       if (data.kind === 'capture') {
         const pending = this.pendingCapture
         this.pendingCapture = undefined
-        if (pending && data.revision === this.revision && data.epoch === pending.screen.epoch) {
-          this.capture = pinCapture(data.capture, pending.screen, pending.preset)
-          this.open('Notebook')
-          this.notice(`Captured ${sampleNumber(this.capture.count)} samples`)
-        } else this.refresh()
+        if (!pending || data.revision !== pending.screen.revision || data.epoch !== pending.screen.epoch)
+          return this.refresh()
+        const capture = pinCapture(data.capture, pending.screen, pending.preset)
+        void this.keepLastCapture({ capture, id: pending.id, beatDemo: pending.beatDemo, date: Date.now() })
+        // A lab change can overtake the worker reply. Keep the recording, but
+        // never attach the old samples to the new experiment automatically.
+        if (data.revision !== this.revision) return this.notice('Last capture available in Notebook.')
+        this.capture = capture
+        this.open('Notebook')
+        this.notice(`Captured ${sampleNumber(capture.count)} samples`)
         return
       }
       this.worker.postMessage({ kind: 'ready' })
@@ -513,7 +537,10 @@ export class Lab {
     this.cameraMenu = false
     if (panel) this.intro = false
     if (panel !== 'Controls') this.selected = undefined
-    if (panel === 'Notebook') void this.list()
+    if (panel === 'Notebook') {
+      void this.list()
+      void this.findLastCapture()
+    }
     if (panel === 'Visual maths') {
       this.mathsOrigin ??= this.p
       this.tab = 'Scope'
@@ -976,9 +1003,75 @@ export class Lab {
   take() {
     if (!this.power || !this.current || this.capturing) return
     this.foley.play('capture')
-    this.pendingCapture = { screen: screenRecord(this.current), preset: this.p }
+    this.pendingCapture = {
+      screen: screenRecord(this.current),
+      preset: this.p,
+      id: this.id,
+      beatDemo: this.beatDemo,
+    }
     this.freezeTrace()
     this.worker.postMessage({ kind: 'capture' })
+  }
+  private async keepLastCapture(record: LastCapture) {
+    this.lastCapture = record
+    this.recoveryState = 'saving'
+    try {
+      await saveLastCapture(record)
+      if (this.lastCapture === record) this.recoveryState = 'saved'
+    } catch {
+      // Keep the in-memory copy across experiment changes even without storage.
+      if (this.lastCapture === record) this.recoveryState = 'tab'
+    }
+    this.refresh()
+  }
+  private async findLastCapture() {
+    const before = this.lastCapture
+    if (this.recoveryState !== 'saved' || (before && before.capture === this.capture)) return
+    try {
+      const last = await readLastCapture()
+      if (this.lastCapture !== before || this.recoveryState !== 'saved' || last?.date === before?.date) return
+      this.lastCapture = last
+      this.refresh()
+    } catch {
+      this.notice('Could not check this browser for the last capture.')
+    }
+  }
+  recover() {
+    if (!this.lastCapture) return
+    this.capture = this.lastCapture.capture
+    this.notice('Original sample downloads recovered. The current signal is unchanged.')
+  }
+  async clearLastCapture() {
+    const last = this.lastCapture
+    if (!last || this.recoveryState === 'saving' || this.recoveryState === 'clearing') return
+    if (this.recoveryState === 'saved') {
+      this.recoveryState = 'clearing'
+      this.refresh()
+      try {
+        const stored = await removeLastCapture(last.date)
+        if (last !== this.lastCapture) return
+        if (stored && stored.date !== last.date) {
+          this.lastCapture = stored
+          this.recoveryState = 'saved'
+          return this.notice('A newer capture from another tab is available in Notebook.')
+        }
+      } catch {
+        if (last !== this.lastCapture) return
+        this.recoveryState = 'saved'
+        return this.notice('Could not clear the last capture. Try again.')
+      }
+    }
+    if (last !== this.lastCapture) return
+    this.lastCapture = undefined
+    this.recoveryState = 'saved'
+    if (this.capture === last.capture) {
+      if (this.tracePin === 'capture') {
+        this.pinned = undefined
+        this.running(false)
+      }
+      this.capture = undefined
+    }
+    this.notice('Last capture cleared. Named snapshots kept.')
   }
   async list() {
     try {
@@ -994,7 +1087,7 @@ export class Lab {
   }
   async store(auto = false) {
     const name = auto ? 'Autosave' : this.name.trim() || `Experiment ${this.entries.length + 1}`
-    if (!auto && this.entries.some((e) => e.name === name)) {
+    if (!auto && (name === 'Autosave' || this.entries.some((e) => e.name === name))) {
       this.notice('Choose a new snapshot name.')
       return
     }

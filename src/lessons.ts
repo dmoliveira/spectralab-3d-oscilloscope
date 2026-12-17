@@ -1,4 +1,4 @@
-import { initial, type Key, type Patch, round, sampleNumber, time } from './state'
+import { hz, initial, type Key, type Patch, round, sampleNumber, time } from './state'
 import { projection } from './dsp/analysis'
 import { beatSeconds, maxBeatHz, measureBeats } from './dsp/beats'
 import { simulate } from './dsp/engine'
@@ -295,6 +295,31 @@ export function cancellationFeedback(rms: number) {
   const residual = rms < 0.00001 ? rms.toPrecision(3) : rms.toFixed(5)
   return `You met the target with ${residual} RMS remaining. Can you find the angle that cancels the signal completely?`
 }
+// Judge the direction on the displayed sweep, including a crossing right at
+// either edge. A half-period gap alone could also join a crest to a trough.
+function crossingDirection(p: Patch, r: Reading, t: number) {
+  if (t < 0 || t > 10 * p.time) return 0
+  const x = r.data.result
+  const i = Math.round(t * r.fs + r.offset)
+  if (Math.abs(x[i]) >= 0.04 * p.a.peak) return 0
+  return Math.sign(x[Math.min(i + 1, x.length - 1)] - x[Math.max(0, i - 1)])
+}
+export function halfCycleFeedback(p: Patch, r: Reading, marks: number[]) {
+  const { a } = p
+  const gap = Math.abs(marks[1] - marks[0])
+  if (
+    !a.enabled ||
+    a.shape !== 'Sine' ||
+    a.offset ||
+    p.mix !== 'A' ||
+    p.filter !== 'Bypass' ||
+    p.sampler ||
+    Math.abs(gap * a.hz - 0.5) > 0.02 ||
+    crossingDirection(p, r, marks[0]) * crossingDirection(p, r, marks[1]) !== -1
+  )
+    return
+  return `One zero crossing rises and the other falls. That’s half a cycle. Halving the time doubles the reciprocal: ${hz(1 / gap)} instead of ${hz(a.hz)}. Choose two consecutive rising crossings.`
+}
 // Only explain the original alias experiment. At 2 kHz the same tone is
 // below Nyquist, and an edited mix can have a different strongest bin.
 function aliasExperiment(p: Patch, r: Reading) {
@@ -338,11 +363,7 @@ export function check(id: number, p: Patch, r: Reading, marks: number[]) {
         a.hz === 2 &&
         p.mix === 'A' &&
         near(Math.abs(marks[1] - marks[0]), 0.5, 0.02) &&
-        marks.every((t) => {
-          const i = Math.round(t * r.fs + r.offset),
-            x = r.data.result
-          return i > 0 && i < x.length - 1 && Math.abs(x[i]) < 0.04 * a.peak && x[i + 1] > x[i - 1]
-        })
+        marks.every((t) => crossingDirection(p, r, t) === 1)
       )
     case 1:
       return sine && p.mix === 'A' && near(s.pp, 1, 0.02) && near(s.hz ?? 0, 100, 1)

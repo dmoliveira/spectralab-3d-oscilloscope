@@ -3,7 +3,7 @@ import { initial, readPreset, type Patch } from '../../src/state'
 import { db, measure, spectrum } from '../../src/dsp/analysis'
 import { simulate } from '../../src/dsp/engine'
 import { Scope } from '../../src/dsp/scope'
-import { cancellationFeedback, check, evidence, preset } from '../../src/lessons'
+import { cancellationFeedback, check, evidence, halfCycleFeedback, preset } from '../../src/lessons'
 import { cursorReadings, periodMarks, snapped } from '../../src/cursors'
 import {
   advisories,
@@ -152,6 +152,44 @@ describe('independent NumPy/SciPy review fixtures', () => {
 })
 
 describe('measurement controls', () => {
+  it('distinguishes opposite zero crossings from one full rising cycle, including screen edges', () => {
+    const p = preset(0)
+    for (const phase of [0, 0.01]) {
+      p.a.phase = phase
+      const r = frame(p, 0)
+      for (const marks of [
+        [0, 0.25],
+        [0.5, 0.25],
+        [1.75, 2],
+      ]) {
+        expect(halfCycleFeedback(p, r, marks)).toContain('4 Hz instead of 2 Hz')
+        expect(cursorReadings(marks, r).reciprocal).toBe(4)
+        expect(check(0, p, r, marks)).toBe(false)
+      }
+      for (const marks of [
+        [0, 0],
+        [0.125, 0.375],
+        [0, 0.75],
+        [0.25, 0.75],
+        [2, 2.25],
+      ]) {
+        expect(halfCycleFeedback(p, r, marks)).toBeUndefined()
+        expect(check(0, p, r, marks)).toBe(false)
+      }
+      for (const marks of [
+        [0, 0.5],
+        [1.5, 2],
+      ]) {
+        expect(halfCycleFeedback(p, r, marks)).toBeUndefined()
+        expect(check(0, p, r, marks)).toBe(true)
+      }
+    }
+    p.a.hz = 4
+    expect(halfCycleFeedback(p, frame(p), [0, 0.125])).toContain('8 Hz instead of 4 Hz')
+    p.a.peak = 0
+    expect(halfCycleFeedback(p, frame(p), [0, 0.125])).toBeUndefined()
+  })
+
   it('uses the transform length, not the view span, to explain tones below one bin', () => {
     const p = sine(0.1)
     const r = frame(p)

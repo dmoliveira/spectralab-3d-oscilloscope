@@ -99,6 +99,31 @@ test('nested Pages path, muted lesson, undo, sharing, interrupted links and audi
   expect(errors).toEqual([])
 })
 
+test('Lab 01 explains half-cycle reciprocals and only credits adjacent rising crossings', async ({ page }) => {
+  await page.goto('./#lab=1')
+  const panel = page.locator('aside')
+  await button(page, 'Pause').click()
+  await entry(page, 'Cursor 2 (s)', 0.25)
+  await expect(panel).toContainText('Δt 250 ms · 1/Δt 4 Hz · Δy 0 u')
+  await expect(panel).toContainText('One zero crossing rises and the other falls')
+  await expect(panel).toContainText('half a cycle')
+  await expect(panel).toContainText('4 Hz instead of 2 Hz')
+  await expect(pass(page)).toHaveCount(0)
+  await button(page, 'Analysis').click()
+  await expect(page.locator('.workspace-readings')).toContainText('half a cycle')
+  await button(page, 'Inspect').click()
+  await entry(page, 'Cursor 1 (s)', 0.5)
+  await expect(panel).toContainText('Δt -250 ms · 1/Δt 4 Hz')
+  await expect(panel).toContainText('half a cycle')
+  await button(page, 'Guided labs').click()
+  await expect(panel).toContainText('0 of 11 completed')
+  await button(page, 'Back to lab').click()
+  await entry(page, 'Cursor 2 (s)', 1)
+  await expect(panel).toContainText('Δt 500 ms · 1/Δt 2 Hz')
+  await expect(panel).not.toContainText('half a cycle')
+  await expect(pass(page)).toBeVisible()
+})
+
 test('the 442 Hz demonstration earns no progress, even after restoring a snapshot', async ({ page }) => {
   // Keep this multi-restart progress check independent of software WebGL speed.
   await fallback(page)

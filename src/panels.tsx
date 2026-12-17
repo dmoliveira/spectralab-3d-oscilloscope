@@ -256,6 +256,55 @@ function Files() {
     </>
   )
 }
+const captureDate = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' })
+function CaptureRecovery() {
+  const last = m.lastCapture
+  if (!last) return null
+  const { id, beatDemo, date, capture } = last
+  const attached = capture === m.capture
+  const busy = m.recoveryState === 'saving' || m.recoveryState === 'clearing'
+  return (
+    <div class="stack hint">
+      <div class="spread">
+        <b>Last capture · {labs[id] ? `Lab ${num(id)} · ${labs[id].title}` : 'Free experiment'}</b>
+        <button
+          class="mini"
+          aria-label="Clear last capture"
+          title="Clear last capture"
+          disabled={busy}
+          onClick={() => void m.clearLastCapture()}
+        >
+          <Trash2 />
+        </button>
+      </div>
+      <small>
+        {beatDemo && 'Demonstration · '}
+        {captureDate.format(date)}
+      </small>
+      {!attached && (
+        <>
+          <small>
+            {sampleNumber(capture.count)} samples at {sampleNumber(capture.fs)} Hz ·{' '}
+            {sampleNumber(capture.trace.count)} visible points
+          </small>
+          <button disabled={m.recoveryState === 'clearing'} onClick={() => m.recover()}>
+            Recover last capture
+          </button>
+          <small>Bring back the original downloads here without changing your signal or notes.</small>
+        </>
+      )}
+      <small aria-live="polite">
+        {m.recoveryState === 'saving'
+          ? 'Saving last capture…'
+          : m.recoveryState === 'clearing'
+            ? 'Clearing last capture…'
+            : m.recoveryState === 'tab'
+              ? 'Available in this tab only. Local storage failed. Download before reloading or closing the tab.'
+              : 'Saved in this browser across lab changes and reloads. The next capture replaces this copy.'}
+      </small>
+    </div>
+  )
+}
 function Notebook() {
   const cap = m.capture
   return (
@@ -285,15 +334,12 @@ function Notebook() {
         Export Markdown
       </button>
       <h3>Sample capture</h3>
-      <button data-cue disabled={!m.power} onClick={() => m.take()}>
+      <button data-cue disabled={!m.power || m.capturing} onClick={() => m.take()}>
         Capture &amp; pause
       </button>
+      <CaptureRecovery />
       {cap && (
         <>
-          <small class="hint">
-            Autosave skips samples. Save a snapshot or download this temporary capture before you switch or
-            restart labs, open a preset or snapshot, capture again or reload.
-          </small>
           {m.tracePin !== 'capture' && (
             <small class="hint">Previous capture. Sample downloads use the original data and settings.</small>
           )}
@@ -347,8 +393,10 @@ function Notebook() {
         Save snapshot
       </button>
       <small>
-        Stored in this browser. Reopening restarts the preset muted; attached samples remain available for
-        download.
+        {cap
+          ? 'Save the current preset and notes with the attached samples to keep them after your next capture.'
+          : 'Save the current preset and notes. Only attached samples are included.'}{' '}
+        Reopening starts muted.
       </small>
       {m.entries.map((e) => (
         <div class="row entry" key={e.name}>

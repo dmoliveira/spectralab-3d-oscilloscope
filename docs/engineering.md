@@ -82,13 +82,17 @@ Auto range considers prominent local maxima above the noise floor, allows headro
 
 Layout, plot, range, gain and vertical centre changes reuse the same acquisition. The two canvases supply both the 3D textures and Notebook PNGs. Their [view annotations](../src/axes.ts) identify the measured path, pre-filter A/B comparison or independent illustration. Cursor times are offsets from the fractional left edge. Δy, zero-crossing snaps and rising mean crossing positions use linear interpolation. Inspect shows nearest raw samples separately. Mark one period freezes the visible sweep; displayed time rounding never moves the cursors.
 
+Lab 01 checks the direction of the displayed sine near each cursor, using a one-sided slope at a screen edge. A rising and a falling crossing half a cycle apart prompt an explanation of `1/|Δt|`. A crest and a trough can have the same gap but do not trigger that hint. Only consecutive rising crossings of the 2 Hz exercise earn credit.
+
 ## Files and privacy
 
 **Share** serialises a strict version-1 settings object in a URL fragment (8 KiB limit). JSON imports are bounded to 1 MiB and validated before use. Unknown fields and versions are rejected. Saved sessions use IndexedDB, lesson completion uses local storage, and versioned assets use Cache Storage. The static site has no analytics or server-side recording. Only a deliberate external link opens Stripe or GitHub.
 
 **Capture** pins the visible time trace when clicked, stops acquisition and refreshes the trailing statistics and FFT. While that trace is pinned the legend reads **Captured trace**. Editing a generator recomputes a **Paused preview** and keeps both original sample downloads and metadata in Notebook. PNGs reflect the current displays.
 
-The temporary capture belongs to the experiment. Edits, including changing the sample rate in Analysis, retain it. A new capture replaces it. Loading another experiment, restarting a lab or reloading the page clears it. Autosave omits the samples. Named snapshots can include both records. Loading a snapshot restarts the patch; its attached raw arrays remain available separately. Older snapshots still export their original trailing record.
+Edits, including changing the sample rate in Analysis, retain the attached recording. Loading a different experiment, restarting or reloading detaches it. Notebook keeps one recovery copy in IndexedDB, separate from autosave and named snapshots. A new capture replaces that copy. If browser storage fails, the tab keeps a copy in memory. The worker reply must match the requested sweep’s revision and epoch. A reply that arrives after a lab change goes to recovery without attaching to the new lab.
+
+**Recover last capture** attaches the original records for export without loading a patch, changing notes or evaluating a lesson. **Save snapshot** pairs the current patch and notes with the attached records. Reopening starts the patch muted; its attached samples remain available independently. Clearing recovery leaves named snapshots intact. Older snapshots still export their original trailing record. Autosave omits sample data.
 
 - Both CSVs use `sample_index,time_s,a,b,result`. Time is relative to the start of the capture epoch. Values round-trip Float32.
 - **CSV** (`capture.csv`) ends at the stopped acquisition index and covers at least the visible duration, transform length and 100 ms. Metadata's top-level `firstSample` and `count` refer to this file. `measurementRange` and `fftRange` are absolute, end-exclusive sample intervals. The final N samples reproduce the transform at capture.

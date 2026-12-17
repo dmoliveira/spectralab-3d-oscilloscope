@@ -213,7 +213,7 @@ export function explain(id: Part, lab: Lab): Explanation {
         reading: 'K',
         summary: 'Pauses the instrument and copies the latest samples to the Notebook.',
         detail:
-          'A capture contains the numbers behind the drawing. Save a snapshot before switching labs or reloading. Autosave keeps settings and notes but skips samples.',
+          'Notebook keeps your last capture in this browser. Recover the original downloads after switching labs. Save a named snapshot to keep the samples when you capture again.',
         tryIt:
           'With power on, press K. Give your capture a name and save a snapshot, or choose CSV to download the values.',
         target: 'Notebook',

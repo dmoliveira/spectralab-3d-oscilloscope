@@ -4,6 +4,15 @@
 
 Dates refer to the original GitHub Pages deployments (UTC). Each tag points to the last published build of that version.
 
+## [v1.0.6](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.6) · Recover your last capture
+
+Capture the beats in [Lab 06](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6), then move on to Lab 07. Choose **Notebook → Recover last capture** to download the original samples while you keep working on the new signal.
+
+- ✨ **Added:** Notebook keeps one recording in this browser across lab changes, restarts and reloads. Save a named snapshot to keep it beyond the next capture.
+- 🔄 **Changed:** [Lab 01](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=1) explains why a rising and a falling zero crossing half a cycle apart give a 4 Hz reading for a 2 Hz sine.
+- 🗑️ **Removed:** The warning to save before switching labs. Notebook now tells you when the recording is saved or only available in the current tab.
+- 🐛 **Fixed:** Switching labs while a capture finishes keeps the recording available for recovery. Lab 01 also recognises valid rising crossings at either edge of the screen.
+
 ## [v1.0.5](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.5) · Stepping through a marked trace
 
 In [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.html), choose **Sample 750 Hz at 1 kHz**. Open **Inspect**, mark one period and step. The sample index advances by one and the cursors stay 4 ms apart, even when the trigger moves to a newer crossing.

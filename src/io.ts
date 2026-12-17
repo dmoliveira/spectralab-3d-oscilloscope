@@ -30,6 +30,12 @@ export type Capture = SampleRecord & {
   legacyPreset?: Patch
   effectiveIdeal?: boolean
 }
+export type LastCapture = {
+  capture: ReturnType<typeof pinCapture>
+  id: number
+  beatDemo: boolean
+  date: number
+}
 export type RecordEntry = {
   name: string
   notes: string
@@ -40,35 +46,48 @@ export type RecordEntry = {
   camera: Camera
   capture?: Capture
 }
-export function storage<T>(
-  key: string,
-  mode: IDBTransactionMode,
-  op: (store: IDBObjectStore) => IDBRequest<T>,
-) {
+// Older builds list every record in spectralab-v1 as a named snapshot. Keep
+// the recovery slot separate so they can still open the same notebook.
+const snapshots = 'spectralab-v1'
+const recovery = 'spectralab-recovery-v1'
+function storage<T>(database: string, mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
-    const request = indexedDB.open('spectralab-v1', 1)
+    const request = indexedDB.open(database, 1)
     request.onupgradeneeded = () => request.result.createObjectStore('sessions')
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
-      const db = request.result,
-        tx = db.transaction('sessions', mode)
-      const action = op(tx.objectStore('sessions'))
-      tx.oncomplete = () => {
-        resolve(action.result)
-        db.close()
-      }
-      tx.onabort = () => {
-        reject(tx.error)
+      const db = request.result
+      try {
+        const tx = db.transaction('sessions', mode)
+        const action = op(tx.objectStore('sessions'))
+        tx.oncomplete = () => resolve(action.result)
+        tx.onabort = () => reject(tx.error)
+      } catch (error) {
+        // A blocked write can also throw before a request is returned.
+        reject(error)
+      } finally {
+        // IDB finishes outstanding transactions before closing the connection.
         db.close()
       }
     }
-  }).catch((e) => {
-    throw new Error(`Local storage failed for ${key}: ${e}`)
   })
 }
-export const all = () => storage<RecordEntry[]>('sessions', 'readonly', (s) => s.getAll())
-export const save = (entry: RecordEntry) => storage(entry.name, 'readwrite', (s) => s.put(entry, entry.name))
-export const remove = (name: string) => storage(name, 'readwrite', (s) => s.delete(name))
+export const all = () => storage<RecordEntry[]>(snapshots, 'readonly', (s) => s.getAll())
+export const save = (entry: RecordEntry) => storage(snapshots, 'readwrite', (s) => s.put(entry, entry.name))
+export const remove = (name: string) => storage(snapshots, 'readwrite', (s) => s.delete(name))
+export const readLastCapture = () =>
+  storage<LastCapture | undefined>(recovery, 'readonly', (s) => s.get('last'))
+export const saveLastCapture = (record: LastCapture) =>
+  storage(recovery, 'readwrite', (s) => s.put(record, 'last'))
+export const removeLastCapture = (date: number) =>
+  storage<LastCapture | undefined>(recovery, 'readwrite', (s) => {
+    // Another tab may have captured since this Notebook was opened.
+    const request = s.get('last')
+    request.onsuccess = () => {
+      if (request.result?.date === date) s.delete('last')
+    }
+    return request
+  })
 export function download(name: string, body: BlobPart, type = 'text/plain') {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([body], { type }))

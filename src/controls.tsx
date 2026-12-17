@@ -27,7 +27,7 @@ import {
 } from './state'
 import { idealSampling, terms } from './dsp/engine'
 import { db } from './dsp/analysis'
-import { preset } from './lessons'
+import { halfCycleFeedback, preset } from './lessons'
 import { equations, sourceEquation } from './maths'
 import { PartHelp } from './learn'
 import { isPart, type Part } from './parts'
@@ -689,6 +689,7 @@ function CursorInfo() {
   const { dt, reciprocal, dy, a, b } = cursorReadings(m.marks, r)
   const visible = m.marks.every((t) => t <= 10 * m.p.time)
   const warning = cursorWarning(dt, r)
+  const halfCycle = m.id === 0 && halfCycleFeedback(m.p, r, m.marks)
   return (
     <>
       <div class="reading">
@@ -709,7 +710,13 @@ function CursorInfo() {
           <p>{warning}</p>
         </div>
       )}
-      <small>The reciprocal gives frequency only when the cursors are one cycle apart.</small>
+      {halfCycle ? (
+        <p class="hint" aria-live="polite">
+          {halfCycle}
+        </p>
+      ) : (
+        <small>The reciprocal gives frequency only when the cursors are one cycle apart.</small>
+      )}
       <Select
         name="Snap cursors"
         choices={snaps}

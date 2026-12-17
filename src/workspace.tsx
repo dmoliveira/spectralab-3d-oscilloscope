@@ -5,6 +5,7 @@ import { advisories, estimate, fold, hiddenPeak, spectrumBand, spectrumWarning }
 import { bandModes, hz, initial, round, time, type Patch } from './state'
 import { db } from './dsp/analysis'
 import { cursorReadings, cursorTime, cursorWarning } from './cursors'
+import { halfCycleFeedback } from './lessons'
 
 function changeMode(bandMode: Patch['bandMode']) {
   const { p, current: r } = m
@@ -293,6 +294,7 @@ export function Readings() {
   const info = axes(m.view, r, m.displays.elapsed / r.fs)
   const { dt, reciprocal } = cursorReadings(m.marks, r)
   const warning = m.view.markMode === 'time' && cursorWarning(dt, r)
+  const halfCycle = m.id === 0 && halfCycleFeedback(p, r, m.marks)
   const binWarning = spectrumWarning(p, r)
   const band = spectrumBand(p, r)
   return (
@@ -322,7 +324,7 @@ export function Readings() {
                 <small>
                   {warning
                     ? `${warning} Open Inspect for details.`
-                    : 'Drag cursors or open Inspect for exact values.'}
+                    : halfCycle || 'Drag cursors or open Inspect for exact values.'}
                 </small>
               ) : null}
             </>

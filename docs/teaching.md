@@ -10,7 +10,7 @@
 2. Choose **Front** for a projector. Use **Controls → Display → Clean precision mode** if glow obscures detail. Keep sound off. A missing audio device doesn't affect the experiment.
 3. Assign a driver to make one change and an observer to record the prediction, fixed settings and numerical result. Swap roles after each measurement.
 4. Ask for a falsifiable prediction. “It gets quieter” is a start. “Moving B to the opposite point leaves both generators active and the sum below 0.005 RMS” is testable.
-5. Choose **Capture**, add notes and save a named snapshot before a second trial. Reopen the lab from Guided labs or restart with its link. Use **Reset lesson progress** between groups. This clears completion marks; saved work is managed in Notebook.
+5. Choose **Capture**, add notes and save a named snapshot before a second trial. If you switch labs first, use **Notebook → Recover last capture** to retrieve the original data. Use **Reset lesson progress** between groups. This clears completion marks; manage recordings and snapshots in Notebook.
 
 **From cancellation to beats.** Lab 05’s **Try 442 Hz** opens a worked example. Exploring it leaves progress unchanged. Choose **Try it yourself** to start Lab 06 at 445 Hz. Both 438 and 442 Hz give a measured 0.5 s gap. Ask why 441 Hz gives a 1 s gap but 440.1 Hz only gives a prediction: the fixed three-second check needs two interior peaks.
 
@@ -25,7 +25,7 @@
 ### Questions that expose common mistakes
 
 - **“The sum is flat. Did we turn it off?”** Inspect both traces and the raw A/B columns. Muting changes only the speaker. Ask for a trial with B disabled, then restore it.
-- **“Two zero crossings make one period.”** Check the direction, then the whole pattern. Mix a 1 kHz sine at 0.4 peak with a 500 Hz sine at 0.08 peak, both at 0°. Why does Inspect skip a rising crossing and mark 2 ms? Compare with white noise, where there is no stable cycle.
+- **“Two zero crossings make one period.”** In Lab 01 compare 0 → 0.25 s with 0 → 0.5 s. Why is Δy zero both times while the reciprocal changes from 4 Hz to 2 Hz? Check the crossing directions. Then mix a 1 kHz sine at 0.4 peak with a 500 Hz sine at 0.08 peak, both at 0°. Why does Inspect skip a rising crossing and mark 2 ms?
 - **“The square wave reads 4,000 Hz instead of 4,100 Hz.”** Try Ideal sampled at 48 kHz and 100 µs/div. Count the sample gaps between consecutive rising edges. Why do you get 11 or 12? Compare the cursor reciprocal with the estimate fitted across many edges.
 - **“My 20 kHz sine reads 19.48 kHz.”** At 48 kHz and 1 ms/div, use **Mark one period**. Compare `1/Δt` with the multi-cycle `N/Δt`. Ask how 2.4 samples per cycle affects the interpolated crossings. Repeat at 750 Hz, with 64 samples per cycle.
 - **“Did Step skip samples?”** Choose **Sample 750 Hz at 1 kHz**. Pause, mark a period and step six times. Repeat by marking while running. Compare the acquisition index, the trigger position and the 4 ms gap. Which one always advances by one?
