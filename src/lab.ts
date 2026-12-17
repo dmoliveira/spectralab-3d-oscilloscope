@@ -124,12 +124,13 @@ export class Lab {
   entries: RecordEntry[] = []
   capture?: Capture
   lastCapture?: LastCapture
-  recoveryState: 'saving' | 'saved' | 'tab' | 'clearing' = 'saved'
+  recoveryState: 'saving' | 'saved' | 'tab' | 'superseded' | 'clearing' = 'saved'
   private pendingCapture?: {
     screen: ReturnType<typeof screenRecord>
     preset: Patch
     id: number
     beatDemo: boolean
+    date: number
   }
   private pinned?: ReturnType<typeof screenRecord>
   get capturing() {
@@ -222,7 +223,7 @@ export class Lab {
         if (!pending || data.revision !== pending.screen.revision || data.epoch !== pending.screen.epoch)
           return this.refresh()
         const capture = pinCapture(data.capture, pending.screen, pending.preset)
-        void this.keepLastCapture({ capture, id: pending.id, beatDemo: pending.beatDemo, date: Date.now() })
+        void this.keepLastCapture({ capture, id: pending.id, beatDemo: pending.beatDemo, date: pending.date })
         // A lab change can overtake the worker reply. Keep the recording, but
         // never attach the old samples to the new experiment automatically.
         if (data.revision !== this.revision) return this.notice('Last capture available in Notebook.')
@@ -1007,6 +1008,8 @@ export class Lab {
     if (!this.power || !this.current || this.capturing) return
     this.foley.play('capture')
     this.pendingCapture = {
+      // Order captures across tabs by the click, not by the worker reply.
+      date: performance.timeOrigin + performance.now(),
       screen: screenRecord(this.current),
       preset: this.p,
       id: this.id,
@@ -1019,8 +1022,8 @@ export class Lab {
     this.lastCapture = record
     this.recoveryState = 'saving'
     try {
-      await saveLastCapture(record)
-      if (this.lastCapture === record) this.recoveryState = 'saved'
+      const saved = await saveLastCapture(record)
+      if (this.lastCapture === record) this.recoveryState = saved ? 'saved' : 'superseded'
     } catch {
       // Keep the in-memory copy across experiment changes even without storage.
       if (this.lastCapture === record) this.recoveryState = 'tab'

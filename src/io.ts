@@ -77,16 +77,34 @@ export const save = (entry: RecordEntry) => storage(snapshots, 'readwrite', (s) 
 export const remove = (name: string) => storage(snapshots, 'readwrite', (s) => s.delete(name))
 export const readLastCapture = () =>
   storage<LastCapture | undefined>(recovery, 'readonly', (s) => s.get('last'))
-export const saveLastCapture = (record: LastCapture) =>
-  storage(recovery, 'readwrite', (s) => s.put(record, 'last'))
-export const removeLastCapture = (date: number) =>
-  storage<LastCapture | undefined>(recovery, 'readwrite', (s) => {
-    // Another tab may have captured since this Notebook was opened.
+// Compare and update in a single transaction: another tab may have recorded
+// while this worker was busy, or since this Notebook was opened.
+function updateLastCapture(change: (s: IDBObjectStore, last?: LastCapture) => void) {
+  return storage<LastCapture | undefined>(recovery, 'readwrite', (s) => {
     const request = s.get('last')
     request.onsuccess = () => {
-      if (request.result?.date === date) s.delete('last')
+      try {
+        change(s, request.result)
+      } catch {
+        // A synchronous quota or cloning failure must also reject the save.
+        s.transaction.abort()
+      }
     }
     return request
+  })
+}
+export async function saveLastCapture(record: LastCapture) {
+  let saved = false
+  await updateLastCapture((s, last) => {
+    if (last && last.date >= record.date) return
+    s.put(record, 'last')
+    saved = true
+  })
+  return saved
+}
+export const removeLastCapture = (date: number) =>
+  updateLastCapture((s, last) => {
+    if (last?.date === date) s.delete('last')
   })
 export function download(name: string, body: BlobPart, type = 'text/plain') {
   const link = document.createElement('a')

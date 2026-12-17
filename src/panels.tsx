@@ -257,6 +257,13 @@ function Files() {
   )
 }
 const captureDate = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' })
+const recoveryMessages = {
+  saving: 'Saving last capture…',
+  clearing: 'Clearing last capture…',
+  tab: 'Available in this tab only. Local storage failed. Download before reloading or closing the tab.',
+  superseded: 'Available in this tab only. A newer capture is saved in another tab. Download before reloading.',
+  saved: 'Saved in this browser across lab changes and reloads. The next capture replaces this copy.',
+}
 function CaptureRecovery() {
   const last = m.lastCapture
   if (!last) return null
@@ -293,15 +300,7 @@ function CaptureRecovery() {
           <small>Bring back the original downloads here without changing your signal or notes.</small>
         </>
       )}
-      <small aria-live="polite">
-        {m.recoveryState === 'saving'
-          ? 'Saving last capture…'
-          : m.recoveryState === 'clearing'
-            ? 'Clearing last capture…'
-            : m.recoveryState === 'tab'
-              ? 'Available in this tab only. Local storage failed. Download before reloading or closing the tab.'
-              : 'Saved in this browser across lab changes and reloads. The next capture replaces this copy.'}
-      </small>
+      <small aria-live="polite">{recoveryMessages[m.recoveryState]}</small>
     </div>
   )
 }

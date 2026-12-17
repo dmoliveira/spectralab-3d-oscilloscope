@@ -158,7 +158,10 @@ test('Notebook recovers the last recording across labs and reloads without repla
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
-  await page.goto('./#lab=6')
+  // An explicit #lab= link restarts that preset on reload. Use the normal autosave route.
+  await page.goto('./')
+  await button(page, 'Guided labs').click()
+  await page.locator('.lab-item').filter({ hasText: 'Beats' }).click()
   const panel = page.locator('aside')
   const recover = button(page, 'Recover last capture')
   await button(page, 'Pause').click()
@@ -177,8 +180,11 @@ test('Notebook recovers the last recording across labs and reloads without repla
   // No named snapshot. Follow the review into the XY lesson.
   await button(page, 'Back to lab').click()
   await button(page, 'Next').click()
+  await button(page, 'Pause').click()
   await enter(page, 'B Phase exact', '60')
   await expect(panel).toContainText('Radius error: 0.2929')
+  const signal = () => page.locator('#scope').evaluate((el: HTMLCanvasElement) => el.toDataURL())
+  const ellipse = await signal()
   await button(page, 'Notebook').click()
   await expect(panel).toContainText('Last capture · Lab 06 · Beats')
   await expect(panel).toContainText('144,000 samples at 48,000 Hz · 144,002 visible points')
@@ -188,17 +194,38 @@ test('Notebook recovers the last recording across labs and reloads without repla
   await expect(button(page, 'Ellipse')).toBeVisible()
   await recover.click()
   await expect(field(page, 'Lab notes')).toHaveValue('Lab 07: ellipse at 60°')
+  expect((await signal()) === ellipse).toBe(true)
   expect((await file(page, 'Metadata')).equals(meta)).toBe(true)
   expect((await file(page, 'WAV')).equals(audio)).toBe(true)
   await button(page, 'Back to lab').click()
   await expect(field(page, 'B Phase exact')).toHaveValue('60')
   await button(page, 'Guided labs').click()
   await expect(panel).toContainText('1 of 11 completed')
+  // Notes and settings are debounced independently of the recording.
+  const autosave = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const db = indexedDB.open('spectralab-v1')
+          db.onerror = () => reject(db.error)
+          db.onsuccess = () => {
+            const saved = db.result.transaction('sessions').objectStore('sessions').get('Autosave')
+            saved.onerror = () => reject(saved.error)
+            saved.onsuccess = () => resolve(saved.result?.notes)
+            db.result.close()
+          }
+        }),
+    )
+  await expect.poll(autosave).toBe('Lab 07: ellipse at 60°')
   await page.reload()
-  await expect(panel).toContainText('Lab 06 / 11')
+  await expect(panel).toContainText('Lab 07 / 11')
   await button(page, 'Pause').click()
+  await expect(field(page, 'B Phase exact')).toHaveValue('60')
+  await expect(panel).toContainText('Radius error: 0.2929')
+  const reloaded = await signal()
   await button(page, 'Notebook').click()
   await recover.click()
+  expect((await signal()) === reloaded).toBe(true)
   expect((await file(page, 'Metadata')).equals(meta)).toBe(true)
   expect((await file(page, 'WAV')).equals(audio)).toBe(true)
   await field(page, 'Snapshot name').fill('Last capture')
@@ -209,7 +236,7 @@ test('Notebook recovers the last recording across labs and reloads without repla
   await expect(panel).not.toContainText('Last capture · Lab 06')
   await expect(button(page, 'WAV')).toHaveCount(0)
   await page.reload()
-  await expect(panel).toContainText('Lab 06 / 11')
+  await expect(panel).toContainText('Lab 07 / 11')
   await button(page, 'Pause').click()
   await button(page, 'Notebook').click()
   await expect(saved).toBeVisible()
@@ -238,6 +265,60 @@ test('a capture in flight survives Restart in memory when browser storage is blo
   await expect(panel).toContainText('1,000 contiguous samples')
   const meta = JSON.parse((await file(page, 'Metadata')).toString())
   expect(meta).toMatchObject({ count: 1000, sampleRate: 1000, preset: { a: { hz: 700 } } })
+  await expect(panel).not.toContainText('Saved in this browser')
+  await page.reload()
+  await expect(panel).toContainText('1,000 samples')
+  await button(page, 'Notebook').click()
+  await expect(panel).not.toContainText('Last capture')
+  await expect(button(page, 'WAV')).toHaveCount(0)
+})
+
+test('a delayed capture after Skip cannot overwrite a newer recording from another tab', async ({
+  page,
+  context,
+}) => {
+  // Hold just the worker reply. Acquisition and both IndexedDB transactions are real.
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        this.addEventListener('message', (e) => {
+          if (e.data.kind !== 'capture') return
+          e.stopImmediatePropagation()
+          window.addEventListener('release-capture', () => this.onmessage?.(e), { once: true })
+          document.body.dataset.pending = 'yes'
+        })
+      }
+    }
+  })
+  await page.goto('./#lab=10')
+  await expect(page.locator('aside')).toContainText('1,000 samples')
+  await button(page, 'Capture').click()
+  await button(page, 'Skip').click()
+  await expect(page.locator('aside')).toContainText('Lab 11 / 11')
+  await expect(page.locator('body')).toHaveAttribute('data-pending', 'yes')
+  const other = await context.newPage()
+  await other.goto('./#lab=2')
+  await expect(other.locator('aside')).toContainText('0.5 p-p')
+  await button(other, 'Capture').click()
+  await expect(other.locator('aside')).toContainText('Saved in this browser')
+  const latest = await file(other, 'Metadata')
+  await page.bringToFront()
+  await page.evaluate(() => window.dispatchEvent(new Event('release-capture')))
+  await expect(page.locator('aside')).toContainText('Lab 11 / 11')
+  await button(page, 'Notebook').click()
+  await expect(page.locator('aside')).toContainText('Last capture · Lab 10')
+  await expect(page.locator('aside')).toContainText('A newer capture is saved in another tab')
+  await expect(button(page, 'Metadata')).toHaveCount(0)
+  await button(page, 'Recover last capture').click()
+  await expect(page.locator('aside')).toContainText('1,000 contiguous samples')
+  await other.bringToFront()
+  await other.reload()
+  await expect(other.locator('aside')).toContainText('Lab 02 / 11')
+  await button(other, 'Notebook').click()
+  await expect(other.locator('aside')).toContainText('Last capture · Lab 02')
+  await button(other, 'Recover last capture').click()
+  expect((await file(other, 'Metadata')).equals(latest)).toBe(true)
 })
 
 for (const locale of ['en-AU', 'pt-BR']) {
