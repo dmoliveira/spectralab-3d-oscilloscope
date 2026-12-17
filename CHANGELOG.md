@@ -4,6 +4,15 @@
 
 Dates refer to the original GitHub Pages deployments (UTC). Each tag points to the last published build of that version.
 
+## [v1.0.7](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.7) · Switch between tones and sweeps
+
+In [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.html), set a 440 Hz sine, switch to **Chirp** and try a 300–900 Hz sweep. Switch back to **Sine** for 440 Hz, then reopen **Chirp** to repeat your sweep.
+
+- ✨ **Added:** **Guided labs** shows **Attempted**, **Skipped** or **Completed** beside each exercise you try. Only completed labs count towards the total.
+- 🔄 **Changed:** Switching labs starts an autosave immediately. The fullscreen button shows **Exit fullscreen** while active and explains when the browser blocks a request.
+- 🗑️ **Removed:** The automatic reset to 220 Hz each time you select Chirp. A new sweep still starts at 220 Hz and ends at 880 Hz.
+- 🐛 **Fixed:** A and B remember their own fixed tones and sweep settings, including through undo, snapshots and shared links. A delayed capture can no longer replace a newer recording from another tab.
+
 ## [v1.0.6](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.6) · Recover your last capture
 
 Capture the beats in [Lab 06](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6), then move on to Lab 07. Choose **Notebook → Recover last capture** to download the original samples while you keep working on the new signal.

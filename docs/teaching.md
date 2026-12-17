@@ -10,7 +10,9 @@
 2. Choose **Front** for a projector. Use **Controls → Display → Clean precision mode** if glow obscures detail. Keep sound off. A missing audio device doesn't affect the experiment.
 3. Assign a driver to make one change and an observer to record the prediction, fixed settings and numerical result. Swap roles after each measurement.
 4. Ask for a falsifiable prediction. “It gets quieter” is a start. “Moving B to the opposite point leaves both generators active and the sum below 0.005 RMS” is testable.
-5. Choose **Capture**, add notes and save a named snapshot before a second trial. If you switch labs first, use **Notebook → Recover last capture** to retrieve the original data. Use **Reset lesson progress** between groups. This clears completion marks; manage recordings and snapshots in Notebook.
+5. Choose **Capture**, add notes and save a named snapshot before a second trial. If you switch labs first, use **Notebook → Recover last capture** to retrieve the original data. Use **Reset lesson progress** between groups. This clears attempted, skipped and completed marks; manage recordings and snapshots in Notebook.
+
+**Reading progress.** Opening a lab leaves its status alone. Entering a prediction, adjusting the experiment, placing lesson cursors or asking for help marks an attempt. **Skip** moves on without awarding credit. A successful measurement counts once, even if the learner later restarts or skips the exercise.
 
 **From cancellation to beats.** Lab 05’s **Try 442 Hz** opens a worked example. Exploring it leaves progress unchanged. Choose **Try it yourself** to start Lab 06 at 445 Hz. Both 438 and 442 Hz give a measured 0.5 s gap. Ask why 441 Hz gives a 1 s gap but 440.1 Hz only gives a prediction: the fixed three-second check needs two interior peaks.
 
