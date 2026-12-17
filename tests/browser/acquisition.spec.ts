@@ -228,6 +228,9 @@ test('Notebook recovers the last recording across labs and reloads without repla
   // No named snapshot. Follow the review into the XY lesson.
   await button(page, 'Back to lab').click()
   await button(page, 'Next').click()
+  await expect(panel).toContainText('Lab 07 / 11')
+  await page.reload()
+  await expect(panel).toContainText('Lab 07 / 11')
   await button(page, 'Pause').click()
   await enter(page, 'B Phase exact', '60')
   await expect(panel).toContainText('Radius error: 0.2929')

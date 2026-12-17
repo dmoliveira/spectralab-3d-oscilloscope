@@ -942,7 +942,7 @@ export class Lab {
     this.resetProjection()
     this.run = true
     this.send(true)
-    this.persist()
+    this.persist(true)
   }
   home() {
     this.load(initial())
@@ -961,7 +961,7 @@ export class Lab {
     this.verified = false
     if (this.panel === 'Experiment') this.open()
     else this.paint()
-    this.persist()
+    this.persist(true)
   }
   beats() {
     this.mathsOrigin = undefined
@@ -974,7 +974,7 @@ export class Lab {
     this.revealed = false
     // The lesson changes even if the learner already dialled in 442 Hz.
     this.send()
-    this.persist()
+    this.persist(true)
     this.open('Experiment')
   }
   resetProjection() {
@@ -1105,9 +1105,11 @@ export class Lab {
       this.notice('Local storage unavailable. Download your experiment instead.')
     }
   }
-  persist() {
+  persist(immediate = false) {
     clearTimeout(this.autosave)
-    this.autosave = window.setTimeout(() => void this.store(true), 500)
+    // Commit a change of experiment now. Only batch consecutive edits within it.
+    if (immediate) void this.store(true)
+    else this.autosave = window.setTimeout(() => void this.store(true), 500)
   }
   async store(auto = false) {
     const name = auto ? 'Autosave' : this.name.trim() || `Experiment ${this.entries.length + 1}`
