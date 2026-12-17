@@ -30,6 +30,54 @@ async function position(page: Page) {
   }
 }
 
+test('preset and share link reopen muted in fresh profiles; only Markdown carries notes', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('./analysis.html')
+  await button(page, 'Pause').click()
+  await button(page, 'Controls').click()
+  await enter(page, 'A Frequency exact', '594.81')
+  await field(page, 'Waveform').selectOption('Chirp')
+  await enter(page, 'A Frequency exact', '300')
+  await enter(page, 'A End frequency exact', '900')
+  await button(page, 'Notebook').click()
+  const notes = '測定 · Δφ = π/2 → 90°\n\nA: 300–900 Hz\nB: silêncio 🎛️'
+  await field(page, 'Lab notes').fill(notes)
+  const json = await file(page, 'Download preset · JSON')
+  const markdown = await file(page, 'Export Markdown')
+  await button(page, 'Share').click()
+  const link = await field(page, 'Experiment link').inputValue()
+  expect(markdown.toString()).toBe(`# SpectraLab notebook\n\n${notes}\n\n[Reopen this preset](${link})\n`)
+  for (const source of ['json', 'link']) {
+    const fresh = await browser.newPage()
+    try {
+      await fresh.goto(source === 'link' ? link : page.url())
+      if (source === 'json') {
+        await button(fresh, 'Notebook').click()
+        await field(fresh, 'Import preset').setInputFiles({
+          name: 'spectralab.json',
+          mimeType: 'application/json',
+          buffer: json,
+        })
+        await expect(fresh.getByRole('status')).toContainText('Opened preset')
+      }
+      await expect(button(fresh, 'Enable audio')).toBeVisible()
+      await button(fresh, 'Notebook').click()
+      await expect(field(fresh, 'Lab notes')).toHaveValue('')
+      const restored = await file(fresh, 'Download preset · JSON')
+      expect(JSON.parse(restored.toString())).toEqual(JSON.parse(json.toString()))
+      await button(fresh, 'Controls').click()
+      await expect(field(fresh, 'A Frequency exact')).toHaveValue('300')
+      await expect(field(fresh, 'A End frequency exact')).toHaveValue('900')
+      await field(fresh, 'Waveform').selectOption('Sine')
+      await expect(field(fresh, 'A Frequency exact')).toHaveValue('594.81')
+    } finally {
+      await fresh.close()
+    }
+  }
+})
+
 test('Step releases a marked sweep without skipping samples or moving the time cursors', async ({ page }) => {
   await page.goto('./analysis.html')
   await field(page, 'Try a spectrum example').selectOption({ label: 'Sample 750 Hz at 1 kHz' })
