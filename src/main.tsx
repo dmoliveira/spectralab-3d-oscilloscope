@@ -14,6 +14,7 @@ import {
   Keyboard,
   PanelsTopLeft,
   Maximize,
+  Minimize,
   Minus,
   Mouse,
   NotebookPen,
@@ -285,6 +286,8 @@ function App() {
   const [, update] = useReducer((n) => n + 1, 0)
   m.refresh = () => update(undefined)
   const flat = m.expanded || m.fallback || m.mobile
+  const fullscreen = !!document.fullscreenElement
+  const fullscreenAction = fullscreen ? 'Exit fullscreen' : 'Fullscreen'
   const learning = m.panel === 'Learn'
   const customising = m.panel === 'Customise'
   return (
@@ -392,16 +395,8 @@ function App() {
               <Heart />
               Support
             </a>
-            <button
-              title="Fullscreen"
-              aria-label="Fullscreen"
-              onClick={() =>
-                void (document.fullscreenElement
-                  ? document.exitFullscreen()
-                  : document.documentElement.requestFullscreen())
-              }
-            >
-              <Maximize />
+            <button title={fullscreenAction} aria-label={fullscreenAction} onClick={() => void m.fullscreen()}>
+              {fullscreen ? <Minimize /> : <Maximize />}
             </button>
           </footer>
         </div>

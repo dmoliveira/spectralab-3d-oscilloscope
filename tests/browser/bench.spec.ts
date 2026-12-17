@@ -10,6 +10,46 @@ async function centre(locator: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
+test('fullscreen follows browser, button and Escape exits without closing a lesson', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Top-level Chromium fullscreen reference')
+  await page.goto('./#lab=2')
+  const enter = button(page, 'Fullscreen')
+  const exit = button(page, 'Exit fullscreen')
+  for (const action of ['browser', 'key', 'button']) {
+    await enter.click()
+    await expect(exit).toBeVisible()
+    expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
+    if (action === 'browser') await page.evaluate(() => document.exitFullscreen())
+    else if (action === 'key') await page.keyboard.press('Escape')
+    else await exit.click()
+    await expect(enter).toBeVisible()
+    expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false)
+    await expect(page.getByLabel('A Peak exact')).toBeVisible()
+  }
+})
+
+test('fullscreen reports denied and unavailable requests without changing the control', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('./analysis.html')
+  const enter = button(page, 'Fullscreen')
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true })
+    document.documentElement.requestFullscreen = () => Promise.reject(new DOMException('Denied'))
+  })
+  await enter.click()
+  await expect(page.getByRole('status')).toContainText('Could not enter fullscreen')
+  await expect(enter).toBeVisible()
+  await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }))
+  await enter.click()
+  await expect(page.getByRole('status')).toContainText('Fullscreen is unavailable')
+  await expect(enter).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('the physical power rocker works repeatedly at the same position, even during discharge', async ({
   page,
   browserName,

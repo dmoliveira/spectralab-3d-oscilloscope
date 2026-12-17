@@ -299,6 +299,7 @@ export class Lab {
     }
     window.addEventListener('hashchange', () => this.link())
     window.addEventListener('keydown', (e) => this.keys(e))
+    document.addEventListener('fullscreenchange', () => this.refresh())
     window.addEventListener('blur', () => this.preview())
     document.addEventListener('click', (e) => {
       if (e.target instanceof Element && e.target.closest('button:not([data-cue]),summary'))
@@ -1134,6 +1135,21 @@ export class Lab {
     this.persist()
     this.open('Notebook')
   }
+  async fullscreen() {
+    const exiting = !!document.fullscreenElement
+    try {
+      if (exiting) await document.exitFullscreen()
+      else if (document.fullscreenEnabled && document.documentElement.requestFullscreen)
+        await document.documentElement.requestFullscreen()
+      else this.notice('Fullscreen is unavailable in this browser or window.')
+    } catch {
+      this.notice(
+        exiting
+          ? 'Could not exit fullscreen. Try the browser’s fullscreen control.'
+          : 'Could not enter fullscreen. Check your browser’s site permissions.',
+      )
+    }
+  }
   keys(e: KeyboardEvent) {
     if (this.commandsOpen || e.isComposing) return
     if (e.key === 'Escape') {
@@ -1141,6 +1157,7 @@ export class Lab {
         this.end(true)
         return
       }
+      if (document.fullscreenElement) return void this.fullscreen()
       if (this.cameraMenu) {
         this.cameraMenu = false
         this.refresh()
