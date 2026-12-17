@@ -57,6 +57,7 @@ export type Panel =
   | 'Visual maths'
   | 'Customise'
 export type Section = 'A' | 'B' | 'Scope' | 'FFT' | 'Display'
+type Activity = 'Attempted' | 'Skipped'
 export const layouts = ['Bench', 'Analysis', 'Mathematics', 'Learning'] as const
 export type Screen = 'scope' | 'spectrum' | 'split'
 export class Lab {
@@ -105,6 +106,7 @@ export class Lab {
   revealed = false
   verified = false
   progress: number[] = []
+  activity: (Activity | undefined)[] = []
   marks = [0, 0]
   levels = [-0.2, 0.2]
   amplitude = false
@@ -278,7 +280,11 @@ export class Lab {
       this.refresh()
     }
     try {
-      this.progress = JSON.parse(localStorage.getItem('labs-1') || '[]')
+      const completed = JSON.parse(localStorage.getItem('labs-1') || '[]')
+      if (Array.isArray(completed)) this.progress = labs.map((_, i) => i).filter((i) => completed.includes(i))
+      const activity = JSON.parse(localStorage.getItem('lab-activity-1') || '[]')
+      if (Array.isArray(activity))
+        this.activity = activity.map((s) => (s === 'Attempted' || s === 'Skipped' ? s : undefined))
     } catch {}
     await this.list()
     if (location.hash) this.link()
@@ -487,10 +493,20 @@ export class Lab {
       } catch {}
     }
   }
+  markActivity(status: Activity = 'Attempted') {
+    if (!this.lab || this.beatDemo || this.progress.includes(this.id) || this.activity[this.id] === status)
+      return
+    this.activity[this.id] = status
+    try {
+      localStorage.setItem('lab-activity-1', JSON.stringify(this.activity))
+    } catch {}
+  }
   resetProgress() {
     this.progress = []
+    this.activity = []
     try {
       localStorage.removeItem('labs-1')
+      localStorage.removeItem('lab-activity-1')
     } catch {}
     this.home()
   }
@@ -652,6 +668,7 @@ export class Lab {
   }
   change(p: Patch) {
     if (JSON.stringify(this.p) === JSON.stringify(p)) return
+    this.markActivity()
     if (this.p.sampler !== p.sampler) this.silence()
     if (this.p.plot !== p.plot) this.resetProjection()
     if (!this.start) this.record(this.p)
@@ -784,6 +801,7 @@ export class Lab {
   setMark(index: number, n: number) {
     this.marks[index] = n
     if (this.id === 0 || this.id === 7 || this.id === 9) {
+      this.markActivity()
       this.passed = false
       this.verified = false
       this.evaluate()

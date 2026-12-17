@@ -34,18 +34,23 @@ function Labs() {
           Home experiment
         </button>
       </div>
-      <progress value={m.progress.length} max={labs.length} />
+      <progress aria-label="Labs completed" value={m.progress.length} max={labs.length} />
       <p>Predict, turn a dial and check the samples. You can complete every experiment muted.</p>
-      {labs.map((lab, i) => (
-        <button key={lab.title} class="lab-item" onClick={() => m.lesson(i)}>
-          <span class="number">{m.progress.includes(i) ? <Check /> : num(i)}</span>
-          <span>
-            <b>{lab.title}</b>
-            <small>{lab.question}</small>
-          </span>
-          <ChevronRight />
-        </button>
-      ))}
+      {labs.map((lab, i) => {
+        const done = m.progress.includes(i)
+        const status = done ? 'Completed' : m.activity[i]
+        return (
+          <button key={lab.title} class="lab-item" onClick={() => m.lesson(i)}>
+            <span class="number">{num(i)}</span>
+            <span>
+              <b>{lab.title}</b>
+              {status && <span class={`lab-status ${done ? 'success' : ''}`}>{status}</span>}
+              <small>{lab.question}</small>
+            </span>
+            {done ? <Check class="success" /> : <ChevronRight />}
+          </button>
+        )
+      })}
       <button onClick={() => m.resetProgress()}>Reset lesson progress</button>
     </>
   )
@@ -54,6 +59,8 @@ function Experiment() {
   const l = m.lab
   if (!l) return <Labs />
   const r = m.current
+  const last = m.id === labs.length - 1
+  const skip = !m.passed && !m.beatDemo
   const feedback = m.id === 9 && m.verified && r && aliasFeedback(m.p, r, m.marks[0])
   return (
     <>
@@ -87,6 +94,7 @@ function Experiment() {
               value={m.prediction}
               onInput={(e) => {
                 m.prediction = e.currentTarget.value
+                if (m.prediction.trim()) m.markActivity()
               }}
             />
           )}
@@ -198,6 +206,7 @@ function Experiment() {
             {m.hints < 2 && (
               <button
                 onClick={() => {
+                  m.markActivity()
                   m.hints++
                   m.refresh()
                 }}
@@ -209,6 +218,7 @@ function Experiment() {
             <button
               class="link"
               onClick={() => {
+                m.markActivity()
                 m.revealed = true
                 m.refresh()
               }}
@@ -223,8 +233,14 @@ function Experiment() {
           Undo
         </button>
         <button onClick={() => m.open('Visual maths')}>Visual maths</button>
-        <button onClick={() => (m.id === labs.length - 1 ? m.open('Guided labs') : m.lesson(m.id + 1))}>
-          {m.id === labs.length - 1 ? 'Finish' : m.passed ? 'Next' : 'Skip'} <ArrowRight />
+        <button
+          onClick={() => {
+            if (skip) m.markActivity('Skipped')
+            if (last) m.open('Guided labs')
+            else m.lesson(m.id + 1)
+          }}
+        >
+          {skip ? 'Skip' : last ? 'Finish' : 'Next'} <ArrowRight />
         </button>
       </div>
     </>
