@@ -167,8 +167,24 @@ The ten Lab 06 review cases passed, including the 100 s prediction at 440.01 Hz 
 
 On a fresh profile, the 442 Hz demonstration and its snapshot left progress at 1/11. Independent work at 438 or 442 Hz raised it to 2/11 just once. A separate 320 px Chromium run completed all eleven lessons, retained 11/11 after reload and showed 0/11 after resetting and reloading. At 360 px with touch emulation, Lab 10 explained the 700 Hz prediction only after submission and logged the corrected 300 Hz prediction in Notebook.
 
+## Recover your last capture · v1.0.6 · 17 December 2026
+
+[GitHub Actions](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49995945975) verified and deployed `e316152` with 93 unit passes and 96 browser passes across Chromium, Firefox and WebKit (30 platform-specific skips). The local suite also passed after resuming the timed-out Firefox demonstration and remaining WebKit cases. The deployed scripts, styles, fonts and guide matched the local production build byte for byte.
+
+Nine targeted Chromium cases passed on the live site: stepping, recovery, frequency limits including the 0.1 Hz warning, half-cycle feedback, demonstration credit, 3D controls, the full curriculum, CSV and JSON round trips, and alias prediction. The 320 px curriculum run retained 11/11 after reload and 0/11 after reset and reload. All seven cached app routes matched the deployed build. At 360 px with touch emulation, the offline lab recovered a byte-identical WAV.
+
+On a fresh profile, the eleven intermediate exercises from the v1.0.5 review awarded credit only for cancellation and beats. Closing the tab and reopening the laboratory retained 2/11 and the original WAV. Clearing an older recording from one tab preserved a newer recording made in a second tab. With IndexedDB blocked, restarting a lab before the worker replied still left the samples available in that tab. A separate local ten-second recording recovered all 480,000 analysis samples and 480,002 trace points. An injected quota failure left the new recording in memory and the previous one on disk.
+
+On the live site, switching from the 440 + 442 Hz solution to Lab 07 at 60° and recovering the samples kept the current angle, notes and progress. Both CSVs, metadata and WAV matched the original bytes. A named snapshot restored those files and preset JSON after a different capture and reload. NumPy checked every A, B and result value in 144,000 analysis rows and 144,002 trace rows against the analytical sines (maximum absolute error below 3 × 10⁻⁸ u). Every float in the WAV matched the CSV result. Both PNGs decoded to the exact display pixels.
+
+At 2 Hz, marks at 0 and 0.25 s gave Δy = 0, Δt = 250 ms and a 4 Hz reciprocal. Lab 01 identified the opposite slopes and withheld credit. The tests also cover reversed cursor order, a crest and trough, two falling crossings and full rising cycles at both screen edges. At 60° in Lab 07 the radius error was 0.2929. All 360 points predicted at one-degree intervals along the reference ellipse fell on lit pixels of the scope canvas.
+
+The [orbit profiler](../scripts/measure.mjs) ran two 60 s orbits of local build `spectralab-76613ce6a655` in Chromium 160 on Apple M5 Pro Metal. Standard and Lambert lighting each rendered 3,600 frames at 1,354 × 622, with no resolution reductions and 16.7 ms p95 frame time.
+
+A second AudioWorklet measured the local Lab 02 monitor after its gain control for ten minutes, following a one-second warm-up. At 48 kHz it received 28,800,000 finite samples, with 60,000 rising crossings exactly 480 samples apart and no missing input blocks. This checks continuity for a steady 100 Hz tone. Physical speaker quality and transitions under heavy load still need listening tests.
+
 ## Boundaries
 
 The 3D instrument is procedural. The displays use Canvas textures; the helix and harmonic stack are adjustable projections, and the history views show display slices. Signal edits restart a deterministic acquisition epoch, with a one-buffer listening crossfade for live replacements. WAV is float32 only. Saved captures retain raw samples for export, while reopening a patch starts a new run. The worklet consumes Worker-generated samples rather than taking over synthesis. A stalled Worker can interrupt audio.
 
-Automated browser engines do not replace testing installed Safari, real touch hardware or listening on speakers. The 10-minute audio stress test, 30-minute memory soak, GPU-specific latency study, independent learner trial, full accessibility audit, offline upgrade/rollback and advanced curriculum are outstanding. The [engineering notes](engineering.md) give units, conventions and replay limitations.
+Automated browser engines do not replace testing installed Safari, real touch hardware or listening on speakers. Audio stress under changing loads, a 30-minute memory soak, GPU-specific latency study, independent learner trial, full accessibility audit, offline upgrade/rollback and advanced curriculum are outstanding. The [engineering notes](engineering.md) give units, conventions and replay limitations.

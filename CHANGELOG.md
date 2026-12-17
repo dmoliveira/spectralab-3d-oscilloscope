@@ -13,6 +13,8 @@ Capture the beats in [Lab 06](https://dmoliveira.github.io/spectralab-3d-oscillo
 - 🗑️ **Removed:** The warning to save before switching labs. Notebook now tells you when the recording is saved or only available in the current tab.
 - 🐛 **Fixed:** Switching labs while a capture finishes keeps the recording available for recovery. Lab 01 also recognises valid rising crossings at either edge of the screen.
 
+*17 December 2026 · [Build `e316152`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/49995945975) · [Compare with v1.0.5](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.5...v1.0.6)*
+
 ## [v1.0.5](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.5) · Stepping through a marked trace
 
 In [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.html), choose **Sample 750 Hz at 1 kHz**. Open **Inspect**, mark one period and step. The sample index advances by one and the cursors stay 4 ms apart, even when the trigger moves to a newer crossing.
