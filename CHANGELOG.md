@@ -13,6 +13,8 @@ In [Analysis](https://dmoliveira.github.io/spectralab-3d-oscilloscope/analysis.h
 - 🗑️ **Removed:** The automatic reset to 220 Hz each time you select Chirp. A new sweep still starts at 220 Hz and ends at 880 Hz.
 - 🐛 **Fixed:** A and B remember their own fixed tones and sweep settings, including through undo, snapshots and shared links. A delayed capture can no longer replace a newer recording from another tab.
 
+*17 December 2026 · [Build `a6c722e`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/50021717834) · [Compare with v1.0.6](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.6...v1.0.7)*
+
 ## [v1.0.6](https://github.com/dmoliveira/spectralab-3d-oscilloscope/releases/tag/v1.0.6) · Recover your last capture
 
 Capture the beats in [Lab 06](https://dmoliveira.github.io/spectralab-3d-oscilloscope/#lab=6), then move on to Lab 07. Choose **Notebook → Recover last capture** to download the original samples while you keep working on the new signal.

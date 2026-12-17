@@ -183,6 +183,48 @@ The [orbit profiler](../scripts/measure.mjs) ran two 60 s orbits of local build 
 
 A second AudioWorklet measured the local Lab 02 monitor after its gain control for ten minutes, following a one-second warm-up. At 48 kHz it received 28,800,000 finite samples, with 60,000 rising crossings exactly 480 samples apart and no missing input blocks. This checks continuity for a steady 100 Hz tone. Physical speaker quality and transitions under heavy load still need listening tests.
 
+## Switch between tones and sweeps · v1.0.7 · 17 December 2026
+
+[GitHub Actions](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/50021717834) verified and deployed `a6c722e` after 94 unit passes and 118 browser passes across Chromium, Firefox and WebKit (32 platform-specific skips). Fourteen targeted Chromium cases passed on the live site. The footer showed `v1.0.7 · a6c722e` and all seven app routes matched the deployment. The scripts, stylesheet, fonts and guide matched the local production build `spectralab-04f577c90ce9` byte for byte.
+
+The review was replayed in disposable profiles against [v1.0.6 `e316152`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/tree/e316152) and [the v1.0.7 changes](https://github.com/dmoliveira/spectralab-3d-oscilloscope/compare/v1.0.6...a6c722e). Seven existing capture, export, display and sharing cases passed on v1.0.6 before the additional checks below.
+
+### SL-01 · Tone and sweep settings
+
+On v1.0.6 both 440 and 594.81 Hz came back as 220 Hz after selecting Chirp then Sine. Both FFT estimates were 219.96 Hz. [The waveform fix](https://github.com/dmoliveira/spectralab-3d-oscilloscope/commit/366eed7) changes `src/state.ts`, `src/controls.tsx` and `src/lab.ts`. The exact fields and generator labels now return to 440 and 594.81 Hz. The respective estimates were 440.04 and 594.80 Hz at 48 kHz with an 8,192-point Hann window. The raw bin centres were 439.453125 and 597.65625 Hz.
+
+`tests/browser/analysis.spec.ts` checks both channels, the 220–880 Hz defaults, independent edits, one-step undo/redo and a saved legacy Chirp. `tests/unit/dsp.test.ts` checks shared links, descending sweeps and invalid frequencies. Touch emulation also exercised both 3D waveform buttons. A separate upgrade check loaded the candidate in a profile populated by v1.0.6. The 315.5–1,520 Hz, 3 s sweep, notes, two named snapshots and original Lab 04 recording survived. A new snapshot then retained both that sweep and a 594.81 Hz fixed tone after reload.
+
+### SL-02 · Recovery and reload
+
+Two timing issues reproduced on v1.0.6. A Lab 10 reply held across **Skip** overwrote a later Lab 02 recording from another tab. Reloading the plain lab URL immediately after **Next** could reopen Lab 06 before Lab 07 autosaved. [Capture ordering](https://github.com/dmoliveira/spectralab-3d-oscilloscope/commit/f0ca920) and [immediate transition saves](https://github.com/dmoliveira/spectralab-3d-oscilloscope/commit/a19243e) changed `src/io.ts`, `src/lab.ts` and `src/panels.tsx`.
+
+The [first CI run on `b69623c`](https://github.com/dmoliveira/spectralab-3d-oscilloscope/actions/runs/50018236046) exposed a narrower race: Chromium could reload before IndexedDB opened. The browser test now deliberately interrupts that operation. [The fix](https://github.com/dmoliveira/spectralab-3d-oscilloscope/commit/a6c722e) temporarily keeps pending settings and notes in the tab. Ten consecutive switches with a reload in the same JavaScript task restored the correct lab and notes, cleared the pending copy and kept the original samples separate. Invalid and stale pending data were ignored.
+
+In `tests/browser/acquisition.spec.ts`, the older reply remained downloadable in its own tab and the newer metadata survived reload. Lab 07 remained active on immediate reload. A second reload after editing to 60° retained radius error 0.2929; recovering Lab 06 left the paused XY pixels unchanged. With IndexedDB blocked, restarting before the worker replied left a tab-only download that disappeared on reload. A stale clear preserved another tab’s newer WAV. An injected quota failure kept a replacement in memory and preserved the previous ten-second capture on disk (480,000 samples, 480,002 visible points).
+
+### SL-03 · Fullscreen
+
+In top-level, headed Chrome 159 and Chromium 160 on macOS, v1.0.6 accepted a trusted automated click with user activation. `fullscreenEnabled` was true and `fullscreenchange` reported the HTML element. The reported entry failure did not reproduce. The label did stay unchanged, an Escape delivered to the page could close the lesson instead of exiting, and a forced `NotAllowedError` went unhandled.
+
+[The fullscreen changes](https://github.com/dmoliveira/spectralab-3d-oscilloscope/commit/67b662a) in `src/main.tsx` and `src/lab.ts` follow browser state. `tests/browser/bench.spec.ts` checks browser, key and button exits, re-entry, denied requests and missing support. In Chrome, a 45 px B phase drag produced 90° and undid to 0° before, during and after fullscreen, including explicit viewport resizes. Firefox 162 and WebKit 27.2 also reported entry, Escape exit, re-entry and button exit in order. A Chromium iframe denied fullscreen by Permissions Policy displayed the unavailable message without an error. These are automated pointer events, not a manual physical click.
+
+### SL-04 · Export integrity
+
+No export defect reproduced. `tests/browser/lab.spec.ts` and `tests/browser/analysis.spec.ts` exercised CSV, preset import and CRT labels. [Additional coverage](https://github.com/dmoliveira/spectralab-3d-oscilloscope/commit/53162cc) in `tests/browser/acquisition.spec.ts` checks Unicode, blank lines and the preset URL in Markdown. JSON and share links reopened muted in separate fresh profiles with the same signal settings and empty notes.
+
+After reload in Lab 07, both CSVs, float WAV and metadata matched the original Lab 06 downloads byte for byte. An independent NumPy check verified indices, timestamps, trigger, ranges and all three signal columns against 440 and 442 Hz analytical sines. Maximum absolute error was below 3 × 10⁻⁸ u over 144,000 analysis samples and 144,002 visible points. Every WAV float matched the result column. The decoded scope and spectrum PNGs matched the complete canvas pixels, including axes, labels and traces. A named snapshot restored the four files and preset after recapturing and reloading.
+
+### P3 · Progress, devices and performance
+
+[Lesson activity](https://github.com/dmoliveira/spectralab-3d-oscilloscope/commit/b9e89df) changes `src/lab.ts`, `src/panels.tsx` and `src/style.css`. `tests/browser/lab.spec.ts` checks attempts, skips, replays, demonstration credit, persistence and reset. Four completions from v1.0.6 stayed at 4/11 after skipping Lab 05. The intermediate eleven-lab replay showed nine skipped and two completed. The 320 px curriculum retained 11/11 across reload, then 0/11 after reset. The offline 360 px touch-emulated workflow recovered a byte-identical WAV.
+
+`node scripts/measure.mjs` ran two 60 s orbits in Chromium 160 on Apple M5 Pro Metal at 1,354 × 622. Both lighting modes rendered 3,601 frames at 60.00 FPS with 16.7 ms median frame time and zero scaled frames. The p95 frame times were 16.8 ms for standard lighting and 16.7 ms for Lambert.
+
+On the live site a post-gain AudioWorklet measured four 594.81 Hz tones and three 220–880 Hz sweeps across six switches. The measured slopes were within 0.01 Hz/s of 330 Hz/s. A separate ten-minute run on `b69623c` at 48 kHz measured 28,800,000 samples from Lab 02’s 100 Hz tone. All 60,000 rising crossings were 480 samples apart. Neither run reported missing input blocks or non-finite samples.
+
+Safari 26.4 declined a WebDriver session because remote automation was disabled. The WebKit check used Playwright. Touch gestures were emulated and audio was measured digitally; physical touchscreen use and speaker listening remain unverified.
+
 ## Boundaries
 
 The 3D instrument is procedural. The displays use Canvas textures; the helix and harmonic stack are adjustable projections, and the history views show display slices. Signal edits restart a deterministic acquisition epoch, with a one-buffer listening crossfade for live replacements. WAV is float32 only. Saved captures retain raw samples for export, while reopening a patch starts a new run. The worklet consumes Worker-generated samples rather than taking over synthesis. A stalled Worker can interrupt audio.
