@@ -117,6 +117,7 @@ const source = z.strictObject({
   enabled: z.boolean(),
   shape: z.enum(shapes),
   hz: range(0.1, 20000),
+  alternateHz: range(0.1, 20000).optional(),
   peak: range(0, 2),
   phase: range(0, 360),
   offset: range(-2, 2),
@@ -157,6 +158,18 @@ export const schema = z
   .refine((p) => p.lower < p.span, 'Spectrum limits must be in increasing order.')
 export type Patch = z.infer<typeof schema>
 export type Source = Patch['a']
+// Keep hz authoritative for the engine, dials and existing v1 presets. The
+// inactive frequency is the fixed tone during a sweep, or the sweep start otherwise.
+export function waveform(source: Source, shape: Source['shape']): Source {
+  const chirp = shape === 'Chirp'
+  if (chirp === (source.shape === 'Chirp')) return { ...source, shape }
+  return {
+    ...source,
+    shape,
+    hz: source.alternateHz ?? (chirp ? 220 : dials.hz.initial),
+    alternateHz: source.hz,
+  }
+}
 export function initial(): Patch {
   const a: Source = {
     enabled: true,

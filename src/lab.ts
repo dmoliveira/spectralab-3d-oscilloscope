@@ -15,6 +15,7 @@ import {
   spec,
   time,
   value,
+  waveform,
   type Key,
   type Patch,
   type Sensitivity,
@@ -802,7 +803,8 @@ export class Lab {
     if (id === 'a' || id === 'b') this.change({ ...p, [id]: { ...p[id], enabled: !p[id].enabled } })
     if (id === 'shapeA' || id === 'shapeB') {
       const c = id === 'shapeA' ? 'a' : 'b'
-      this.change({ ...p, [c]: { ...p[c], shape: shapes[(shapes.indexOf(p[c].shape) + 1) % shapes.length] } })
+      const next = shapes[(shapes.indexOf(p[c].shape) + 1) % shapes.length]
+      this.change({ ...p, [c]: waveform(p[c], next) })
     }
     if (id === 'mix') this.change({ ...p, mix: mixes[(mixes.indexOf(p.mix) + 1) % mixes.length] })
     if (id === 'trigger')

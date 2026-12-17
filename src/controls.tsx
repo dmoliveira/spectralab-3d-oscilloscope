@@ -20,6 +20,7 @@ import {
   time,
   timeSteps,
   value,
+  waveform,
   windows,
   type Key,
   type Patch,
@@ -337,7 +338,7 @@ function Source({ ch }: { ch: Channel }) {
         name="Waveform"
         choices={shapes}
         current={s.shape}
-        change={(shape) => change({ [ch]: { ...s, shape, ...(shape === 'Chirp' ? { hz: 220 } : {}) } })}
+        change={(shape) => change({ [ch]: waveform(s, shape) })}
       />
       {s.shape === 'Fourier square' && (
         <Select
@@ -346,6 +347,9 @@ function Source({ ch }: { ch: Channel }) {
           current={s.terms}
           change={(terms) => change({ [ch]: { ...s, terms } })}
         />
+      )}
+      {s.shape === 'Chirp' && (
+        <small>Frequency sets the sweep start. Your fixed tone is saved separately.</small>
       )}
       {s.shape !== 'White noise' && <Dial id={`${ch}.hz`} />}
       {s.shape === 'Chirp' && (

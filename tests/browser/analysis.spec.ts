@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { initial } from '../../src/state'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function enter(p: Page, name: string, text: string) {
@@ -6,6 +7,113 @@ async function enter(p: Page, name: string, text: string) {
   await field.fill(text)
   await field.press('Enter')
 }
+
+test('leaving Chirp restores the exact sine, generator readout and estimated tone', async ({ page }) => {
+  await page.goto('./analysis.html')
+  await button(page, 'Pause').click()
+  await button(page, 'Controls').click()
+  const waveform = page.getByLabel('Waveform', { exact: true })
+  const readings = page.locator('.workspace-readings')
+  for (const hz of [440, 594.81]) {
+    await enter(page, 'A Frequency exact', String(hz))
+    await expect(readings).toContainText(`Generator A · ${hz} Hz`)
+    await waveform.selectOption('Chirp')
+    await expect(page.getByLabel('A Frequency exact')).toHaveValue('220')
+    await expect(page.getByLabel('A End frequency exact')).toHaveValue('880')
+    await expect(readings).toContainText('Generator A · Chirp')
+    await waveform.selectOption('Sine')
+    await expect(readings).toContainText('Estimated tone ·')
+    const text = await readings.innerText()
+    expect.soft(await page.getByLabel('A Frequency exact').inputValue()).toBe(String(hz))
+    expect.soft(text).toContain(`Generator A · ${hz} Hz`)
+    const tone = Number(text.match(/Estimated tone · ([\d.]+) Hz/)?.[1])
+    expect.soft(Math.abs(tone - hz)).toBeLessThan(1)
+  }
+})
+
+test('Chirp endpoints and fixed tones follow their own channel through undo and redo', async ({ page }) => {
+  await page.goto('./analysis.html')
+  await button(page, 'Pause').click()
+  await button(page, 'Controls').click()
+  await button(page, 'B').click()
+  await enter(page, 'B Frequency exact', '1000')
+  const shape = page.getByLabel('Waveform', { exact: true })
+  for (const [ch, tone, start, end] of [
+    ['A', '440', '300', '900'],
+    ['B', '1000', '350', '1200'],
+  ]) {
+    await button(page, ch).click()
+    const frequency = page.getByLabel(`${ch} Frequency exact`)
+    const endpoint = page.getByLabel(`${ch} End frequency exact`)
+    await expect(frequency).toHaveValue(tone)
+    await shape.selectOption('Chirp')
+    await expect(frequency).toHaveValue('220')
+    await button(page, 'Undo').click()
+    await expect(shape).toHaveValue('Sine')
+    await expect(frequency).toHaveValue(tone)
+    await button(page, 'Redo').click()
+    await expect(shape).toHaveValue('Chirp')
+    await enter(page, `${ch} Frequency exact`, start)
+    await enter(page, `${ch} End frequency exact`, end)
+    await shape.selectOption('Sine')
+    await expect(frequency).toHaveValue(tone)
+    await button(page, 'Undo').click()
+    await expect(shape).toHaveValue('Chirp')
+    await expect(frequency).toHaveValue(start)
+    await expect(endpoint).toHaveValue(end)
+    await button(page, 'Redo').click()
+    await expect(shape).toHaveValue('Sine')
+    await expect(frequency).toHaveValue(tone)
+    await shape.selectOption('Chirp')
+    await expect(frequency).toHaveValue(start)
+    await expect(endpoint).toHaveValue(end)
+    await shape.selectOption('Sine')
+  }
+  await button(page, 'A').click()
+  await expect(page.getByLabel('A Frequency exact')).toHaveValue('440')
+  await shape.selectOption('Chirp')
+  await expect(page.getByLabel('A Frequency exact')).toHaveValue('300')
+  await expect(page.getByLabel('A End frequency exact')).toHaveValue('900')
+})
+
+test('a legacy Chirp preset keeps its endpoints and a new fixed tone through save and reload', async ({
+  page,
+}) => {
+  const legacy = initial()
+  Object.assign(legacy.a, { shape: 'Chirp', hz: 315.5, endHz: 1520, seconds: 3 })
+  await page.goto('./analysis.html')
+  await button(page, 'Notebook').click()
+  await page.getByLabel('Import preset').setInputFiles({
+    name: 'chirp-v106.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(legacy)),
+  })
+  await expect(page.getByRole('status')).toContainText('Opened preset')
+  await button(page, 'Controls').click()
+  const shape = page.getByLabel('Waveform', { exact: true })
+  const checkChirp = async () => {
+    await expect(shape).toHaveValue('Chirp')
+    await expect(page.getByLabel('A Frequency exact')).toHaveValue('315.5')
+    await expect(page.getByLabel('A End frequency exact')).toHaveValue('1520')
+    await expect(page.getByLabel('A Duration exact')).toHaveValue('3')
+  }
+  await checkChirp()
+  await shape.selectOption('Sine')
+  await enter(page, 'A Frequency exact', '594.81')
+  await shape.selectOption('Chirp')
+  await checkChirp()
+  await button(page, 'Notebook').click()
+  await page.getByLabel('Snapshot name').fill('Sweep')
+  await button(page, 'Save snapshot').click()
+  await expect(button(page, 'Sweep')).toBeVisible()
+  await page.reload()
+  await button(page, 'Notebook').click()
+  await button(page, 'Sweep').click()
+  await button(page, 'Controls').click()
+  await checkChirp()
+  await shape.selectOption('Cosine')
+  await expect(page.getByLabel('A Frequency exact')).toHaveValue('594.81')
+})
 
 test('frequency entry retains the last valid reading and accepts both exact limits', async ({ page }) => {
   await page.goto('./analysis.html')

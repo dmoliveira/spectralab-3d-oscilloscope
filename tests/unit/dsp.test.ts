@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initial, fromLink, readPreset } from '../../src/state'
+import { initial, fromLink, readPreset, waveform } from '../../src/state'
 import { crossing, db, measure, projection, spectrum, transform } from '../../src/dsp/analysis'
 import { buffers, convolve, engine, renderBlock, Ring, simulate, tau } from '../../src/dsp/engine'
 import { Scope } from '../../src/dsp/scope'
@@ -166,6 +166,22 @@ describe('learner evidence', () => {
       p.a.enabled = false
       expect(pass()).toBe(false)
     })
+  it('round-trips a fixed tone and sweep through a v1 link, including a legacy descending chirp', () => {
+    const p = initial()
+    p.a = { ...p.a, shape: 'Chirp', hz: 1800, endHz: 200 }
+    p.b.hz = 594.81
+    p.b = { ...waveform(p.b, 'Chirp'), hz: 325, endHz: 1200 }
+    const restored = fromLink(`#p=${encodeURIComponent(JSON.stringify(p))}`)
+    expect(restored.a).toMatchObject({ shape: 'Chirp', hz: 1800, endHz: 200 })
+    const a = waveform(restored.a, 'Sine')
+    expect(a.hz).toBe(440)
+    expect(waveform(a, 'Chirp')).toMatchObject({ hz: 1800, endHz: 200 })
+    const b = waveform(waveform(restored.b, 'White noise'), 'Triangle')
+    expect(b.hz).toBe(594.81)
+    expect(waveform(b, 'Chirp')).toMatchObject({ hz: 325, endHz: 1200 })
+    for (const alternateHz of [0, 20001, '440', null])
+      expect(() => readPreset(JSON.stringify({ ...p, a: { ...p.a, alternateHz } }))).toThrow()
+  })
   it('rejects unrecognised, non-finite and unsafe preset data', () => {
     expect(readPreset(JSON.stringify(initial()))).toEqual(initial())
     for (const v of [{ version: 2 }, { a: { hz: Infinity } }, { mix: 'other' }, { audio: true }])
